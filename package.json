@@ -2,6 +2,9 @@
   "name": "ongea",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "workspaces": [
     "shared",
     "server"
@@ -9,7 +12,26 @@
   "scripts": {
     "dev": "npm run dev -w @ongea/server",
     "start": "npm start -w @ongea/server",
+    "lint": "eslint .",
+    "format": "prettier --check --ignore-path .gitignore --ignore-path .prettierignore .",
+    "format:fix": "prettier --write --ignore-path .gitignore --ignore-path .prettierignore .",
     "test": "npm test -w @ongea/server",
-    "typecheck": "npm run typecheck -w @ongea/server"
+    "test:watch": "npm run test:watch -w @ongea/server",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:debug": "playwright test --debug",
+    "typecheck": "tsc --noEmit && npm run typecheck -w @ongea/server",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "husky": "^9.1.7",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0"
   }
 }

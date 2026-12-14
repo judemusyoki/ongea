@@ -1,0 +1,11 @@
+# Format
+npm run format:fix -- --log-level warn
+
+# Unit tests (Vitest)
+npm test
+
+# Lint
+npm run lint
+
+# Types
+npm run typecheck

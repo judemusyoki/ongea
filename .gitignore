@@ -10,8 +10,17 @@ dist/
 .env.*
 !.env.example
 
+# Testing
+coverage/
+playwright-report/
+test-results/
+
 # Logs
 *.log
 
 # macOS
 .DS_Store
+
+# Claude Code local settings and worktrees
+.claude/settings.local.json
+.claude/worktrees/

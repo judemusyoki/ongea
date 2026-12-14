@@ -15,7 +15,7 @@ beforeEach(() => vi.clearAllMocks())
 describe('JoinScreen', () => {
   test('renders the form with the default channel', () => {
     render(<JoinScreen error={null} />)
-    expect(screen.getByRole('heading', { name: 'Ongea' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Ongea Sasa' })).toBeInTheDocument()
     expect(screen.getByTestId('join-name')).toHaveValue('')
     expect(screen.getByTestId('join-channel')).toHaveValue('ops')
     expect(screen.queryByTestId('join-error')).not.toBeInTheDocument()

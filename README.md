@@ -1,6 +1,8 @@
-# Ongea
+# Ongea Sasa
 
-A push-to-talk voice channel in the browser. Join a channel, hold a button, and everyone else on the channel hears you. One person talks at a time.
+A push-to-talk voice channel in the browser. Join a channel, hold a button, and everyone else on the channel hears you. One person talks at a time. _Ongea sasa_ is Swahili for "talk now".
+
+**Try it:** https://ongea-sasa.vercel.app (the server is on a free plan, so the first connection after a quiet spell can take up to a minute)
 
 The idea I explored: **a radio channel with a memory.** Radio is live and gone the moment it is spoken. Here every transmission is logged with a transcript, so someone who joins late can ask an LLM to brief them on what they missed, leading with anything urgent or addressed to them.
 
@@ -51,7 +53,7 @@ Each speech-to-text provider also takes an optional language hint (`GEMINI_LANGU
 
 ## Architecture
 
-![Ongea system diagram: browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API, and each finished clip to a transcriber that calls a speech-to-text provider](docs/architecture-system.png)
+![Ongea Sasa system diagram: browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API, and each finished clip to a transcriber that calls a speech-to-text provider](docs/architecture-system.png)
 
 One WebSocket per client carries JSON control messages as text frames and raw audio as binary frames (16 kHz, mono, signed 16-bit PCM, no header). The server never mixes audio; it relays the floor holder's frames to everyone else on the channel.
 

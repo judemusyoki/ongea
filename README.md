@@ -37,20 +37,11 @@ The startup log line says whether summaries are on.
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  A["Speaker's client<br/>(planned)"] -.->|"ptt + PCM audio"| G["Gateway<br/>WebSocket, heartbeat, backpressure"]
-  G -.->|"audio + events"| B["Listeners' clients<br/>(planned)"]
-  G <--> H["Hub<br/>channels, presence, floor, log"]
-  H -->|"transcript log"| S["Summarizer"]
-  S <--> C[("Claude API")]
-  H -.->|"clip (planned)"| T["Transcriber"]
-  T -.-> P[("Speech-to-text provider")]
-```
+![Ongea system diagram: clients connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API](docs/architecture-system.png)
 
 One WebSocket per client carries JSON control messages as text frames and raw audio as binary frames. The server never mixes audio; it relays the floor holder's frames to everyone else on the channel.
 
-The full write-up, with the message sequence for one transmission, the floor rules and the scaling path, is in [docs/architecture.html](docs/architecture.html). Open it in a browser.
+The full write-up covers the message sequence for one transmission, the floor rules, the AI layer and the scaling path. See it as an image at [docs/architecture.png](docs/architecture.png), or open the page it was rendered from, [docs/architecture.html](docs/architecture.html), in a browser.
 
 ## Layout
 
@@ -62,7 +53,10 @@ server/src/app.ts        HTTP server (/health, /api/channels) with the gateway a
 server/src/index.ts      entry point: reads configuration and starts listening
 server/src/ai/           summariser (Claude) and the speech-to-text interface
 server/test/             hub unit tests and a real-socket integration test
-docs/architecture.html   architecture write-up with diagrams
+docs/architecture.html   architecture write-up with diagrams (the source page)
+docs/architecture.png    the whole write-up as an image
+docs/architecture-system.png
+                         the system diagram shown above
 ```
 
 ## Protocol

@@ -1,0 +1,47 @@
+import '@testing-library/jest-dom/vitest'
+import { cleanup } from '@testing-library/react'
+import { afterEach, vi } from 'vitest'
+
+// Force a working Storage in the test environment. Newer Node versions expose a
+// native `localStorage` global without the Storage methods, which shadows
+// jsdom's. Replacing it here gives every test a real, in-memory Storage.
+class MemoryStorage implements Storage {
+  private store: Record<string, string> = {}
+  get length(): number {
+    return Object.keys(this.store).length
+  }
+  clear(): void {
+    this.store = {}
+  }
+  getItem(key: string): string | null {
+    return Object.prototype.hasOwnProperty.call(this.store, key) ? this.store[key]! : null
+  }
+  key(index: number): string | null {
+    return Object.keys(this.store)[index] ?? null
+  }
+  removeItem(key: string): void {
+    delete this.store[key]
+  }
+  setItem(key: string, value: string): void {
+    this.store[key] = String(value)
+  }
+}
+
+for (const target of [window, globalThis]) {
+  Object.defineProperty(target, 'localStorage', {
+    value: new MemoryStorage(),
+    configurable: true,
+    writable: true,
+  })
+}
+
+// jsdom has no layout, so these DOM methods do not exist there.
+Element.prototype.scrollIntoView = vi.fn()
+Element.prototype.setPointerCapture = vi.fn()
+Element.prototype.releasePointerCapture = vi.fn()
+
+afterEach(() => {
+  cleanup()
+  localStorage.clear()
+  history.replaceState(null, '', '/')
+})

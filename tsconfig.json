@@ -3,5 +3,11 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["e2e", "playwright.config.ts"]
+  "include": [
+    "e2e",
+    "playwright.config.ts",
+    "server/vitest.config.mts",
+    "web/vite.config.ts",
+    "web/vitest.config.mts"
+  ]
 }

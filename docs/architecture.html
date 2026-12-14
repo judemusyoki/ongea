@@ -198,14 +198,14 @@
         <rect class="d-group" x="280" y="20" width="512" height="340" rx="10"/>
         <text class="d-eyebrow" x="296" y="45">SERVER · ONE NODE PROCESS</text>
 
-        <rect class="d-box planned" x="20" y="60" width="170" height="90" rx="8"/>
+        <rect class="d-box" x="20" y="60" width="170" height="90" rx="8"/>
         <text class="d-title" x="36" y="87">Speaker's browser</text>
         <text class="d-text" x="36" y="109">mic → 16 kHz PCM</text>
         <text class="d-text" x="36" y="129">speech → text</text>
 
         <text class="d-text" x="105" y="199" text-anchor="middle">one WebSocket each</text>
 
-        <rect class="d-box planned" x="20" y="240" width="170" height="90" rx="8"/>
+        <rect class="d-box" x="20" y="240" width="170" height="90" rx="8"/>
         <text class="d-title" x="36" y="267">Listeners' browsers</text>
         <text class="d-text" x="36" y="289">audio playback</text>
         <text class="d-text" x="36" y="309">live transcript</text>
@@ -261,7 +261,7 @@
         <text class="d-label" x="823" y="301" text-anchor="middle">text</text>
       </svg>
     </div>
-    <figcaption>Solid boxes are built and tested. Dashed boxes are planned: the server is built first, and the browser client comes next. The server never mixes audio: it relays the floor holder's frames to everyone else on the channel.</figcaption>
+    <figcaption>Solid boxes are built and tested. Dashed boxes are planned: hosted speech-to-text is not wired in, so each speaker's browser transcribes its own words for now. The server never mixes audio: it relays the floor holder's frames to everyone else on the channel.</figcaption>
   </figure>
 </section>
 
@@ -269,8 +269,8 @@
   <h2>Parts</h2>
   <div class="cards">
     <article class="card">
-      <div class="card-head"><h3>Web client</h3><span class="pill planned">Planned</span></div>
-      <p>React app. Will capture the mic as PCM, play relayed audio, show the log and reconnect on its own. Will transcribe its own speech in the browser.</p>
+      <div class="card-head"><h3>Web client</h3><span class="pill built">Built</span></div>
+      <p>React app. Captures the mic as PCM, plays relayed audio, shows the log and reconnects on its own. Transcribes its own speech in the browser. One theme so far.</p>
       <span class="path">web/src/</span>
     </article>
     <article class="card">
@@ -485,7 +485,7 @@
 <section>
   <h2>Next</h2>
   <ol class="next">
-    <li>Build the web client: join screen, talk button, playback and log.</li>
+    <li>Add the other themes and the switch between them.</li>
     <li>Choose a speech-to-text provider, or keep browser transcripts.</li>
     <li>Run the summary against the live Claude API with a real key.</li>
     <li>Write the submission README: decisions, cuts, and this scaling plan.</li>

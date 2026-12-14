@@ -1,0 +1,89 @@
+// React
+import { type FC, useEffect, useRef } from 'react'
+
+// Lib
+import { formatSeconds } from '@/lib/formatSeconds'
+
+// Types
+import type { State } from '@/types/state'
+
+// Constants
+import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
+
+type LogProps = {
+  state: State
+}
+
+const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+
+const Log: FC<LogProps> = ({ state }) => {
+  const end = useRef<HTMLLIElement>(null)
+  const { log, floor, caption, userId } = state
+
+  // Keep the newest entry in view.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' })
+  }, [log, floor, caption])
+
+  const noTranscripts = state.clientTranscribes && !state.canDictate
+
+  return (
+    <section className='panel log' aria-label='Transmission log' data-testid='log'>
+      <header className='panel-head'>
+        <h2>Log</h2>
+        <span className='eyebrow'>{log.length} transmissions</span>
+      </header>
+
+      {noTranscripts && (
+        <p className='hint' data-testid='no-transcripts-hint'>
+          This browser cannot transcribe speech. Use Chrome, Edge or Safari for transcripts.
+        </p>
+      )}
+
+      <ol className='entries'>
+        {log.length === 0 && !floor && (
+          <li className='empty' data-testid='log-empty'>
+            Nothing said yet. Hold the button and say something.
+          </li>
+        )}
+        {log.map((entry) => (
+          <li
+            key={entry.id}
+            className='entry'
+            data-mine={entry.speaker.id === userId ? 'true' : undefined}
+            data-testid='log-entry'
+          >
+            <div className='entry-meta'>
+              <strong>{entry.speaker.name}</strong>
+              <span>{clock.format(entry.startedAt)}</span>
+              <span>{formatSeconds(entry.durationMs)}</span>
+              {entry.endReason === ReleaseReason.TIMEOUT && <span>cut off at limit</span>}
+              {entry.endReason === ReleaseReason.DISCONNECTED && <span>lost connection</span>}
+            </div>
+            {entry.transcript ? (
+              <p>{entry.transcript}</p>
+            ) : (
+              <p className='untranscribed'>Voice only, no transcript</p>
+            )}
+          </li>
+        ))}
+        {floor && (
+          <li
+            className='entry live'
+            data-mine={floor.mine ? 'true' : undefined}
+            data-testid='log-live-entry'
+          >
+            <div className='entry-meta'>
+              <strong>{floor.holder.name}</strong>
+              <span>talking now</span>
+            </div>
+            {floor.mine && caption && <p>{caption}</p>}
+          </li>
+        )}
+        <li ref={end} aria-hidden='true' />
+      </ol>
+    </section>
+  )
+}
+
+export default Log

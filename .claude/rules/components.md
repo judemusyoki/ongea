@@ -6,8 +6,6 @@ paths:
 
 # Components
 
-The web client is not built yet. These rules apply from its first component.
-
 ## Organization
 
 - **Components** (`web/src/components/`): one component per file, file named after the component
@@ -18,49 +16,59 @@ The web client is not built yet. These rules apply from its first component.
 
 ```typescript
 // React
-import { type FC, useCallback, useState } from 'react'
+import { type FC, useEffect, useRef } from 'react'
 
 // Lib
-import { formatDuration } from '@/lib/formatDuration'
+import { getTalkMode } from '@/lib/getTalkMode'
+
+// Store
+import { store } from '@/store/store'
 
 // Hooks
-import { useOngea } from '@/hooks/useOngea'
+import { useSecondsLeft } from '@/hooks/useSecondsLeft'
 
 // Components
-import Log from '@/components/Log'
+import InviteButton from '@/components/InviteButton'
 
 // Types
-import type { Member } from '@ongea/shared/types'
+import type { State } from '@/types/state'
 
 // Constants
-import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
+import { TALK_LABELS } from '@/constants/talk'
+import { TalkMode } from '@/constants/TalkMode'
 
 type TalkButtonProps = {
-  disabled: boolean
-  onPress: () => void
-  onRelease: () => void
+  state: State
 }
 
-const TalkButton: FC<TalkButtonProps> = ({ disabled, onPress, onRelease }) => {
-  const [held, setHeld] = useState(false)
+const TalkButton: FC<TalkButtonProps> = ({ state }) => {
+  const mode = getTalkMode(state)
 
   return (
     <button
       type='button'
-      className='talk-button'
+      className='talk'
+      data-mode={mode}
       data-testid='talk-button'
-      aria-pressed={held}
-      disabled={disabled}
-      onPointerDown={onPress}
-      onPointerUp={onRelease}
+      aria-label='Hold to talk'
+      aria-pressed={mode === TalkMode.LIVE}
+      onPointerDown={() => store.press()}
+      onPointerUp={() => store.release()}
     >
-      Hold to talk
+      {TALK_LABELS[mode]}
     </button>
   )
 }
 
 export default TalkButton
 ```
+
+## State
+
+- All app state lives in `OngeaStore` (`web/src/store/`). `App` reads it once with `useOngea()` and passes `state` down as a prop.
+- Components act by calling the store singleton: `store.join()`, `store.press()`, `store.release()`, `store.catchUp()`, `store.markSeen()`, `store.leave()`. They never touch the socket or the audio engine themselves.
+- Anything worked out from the state (the talk button's mode, the status line) is a `lib/` function, so it can be tested without rendering.
+- `useState` in a component is for what only that component cares about: form fields, a "copied" flash.
 
 ## Rules
 
@@ -74,6 +82,8 @@ export default TalkButton
 ## Styling
 
 - Hand-written CSS in `web/src/styles.css`, carried over from the original app — no component library and no CSS-in-JS
+- One theme so far: the basic one (a handheld radio: dark casing, condensed labels). The other themes and the switch between them come later
+- State is shown through `data-*` attributes that the stylesheet keys on (`data-mode` on the talk button, `data-state` on the connection label, `data-mine`, `data-talking`) — set the attribute, do not swap class names
 - Style with `className`; avoid inline `style` except for values computed at runtime
 - Colours, spacing and fonts come from the CSS custom properties defined at the top of the stylesheet — never hardcode a colour in a component or a rule
 
@@ -93,5 +103,5 @@ export default TalkButton
 ## Testing
 
 - **Every new component must ship with a Vitest spec.** Whenever you create `web/src/components/SomeComponent.tsx`, also create `web/__tests__/components/SomeComponent.spec.tsx` mirroring the source path. The work is not complete until the test exists and passes.
-- Cover at minimum: (1) renders with required props, (2) each conditional/variant branch, (3) every callback prop is invoked with the right argument on the user interaction that triggers it (use `@testing-library/user-event`, not `fireEvent`).
+- Cover at minimum: (1) renders with required props, (2) each conditional/variant branch, (3) every store method is called with the right argument on the user interaction that triggers it (use `@testing-library/user-event`, not `fireEvent`).
 - Use `data-testid` attributes on root containers and key interactive elements so E2E tests can target them with `getByTestId`

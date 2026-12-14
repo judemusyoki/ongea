@@ -7,28 +7,31 @@
   },
   "workspaces": [
     "shared",
-    "server"
+    "server",
+    "web"
   ],
   "scripts": {
-    "dev": "npm run dev -w @ongea/server",
+    "dev": "concurrently -n server,web -c green,yellow \"npm run dev -w @ongea/server\" \"npm run dev -w @ongea/web\"",
     "start": "npm start -w @ongea/server",
+    "build": "npm run build -w @ongea/web",
     "lint": "eslint .",
     "format": "prettier --check --ignore-path .gitignore --ignore-path .prettierignore .",
     "format:fix": "prettier --write --ignore-path .gitignore --ignore-path .prettierignore .",
-    "test": "npm test -w @ongea/server",
-    "test:watch": "npm run test:watch -w @ongea/server",
+    "test": "npm test -w @ongea/server -w @ongea/web",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:debug": "playwright test --debug",
-    "typecheck": "tsc --noEmit && npm run typecheck -w @ongea/server",
+    "typecheck": "tsc --noEmit && npm run typecheck -w @ongea/server -w @ongea/web",
     "prepare": "husky || true"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
     "@types/node": "^22.20.8",
+    "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "husky": "^9.1.7",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",

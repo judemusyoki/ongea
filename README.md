@@ -2,25 +2,29 @@
 
 A push-to-talk voice channel: join a channel, hold a button, and everyone else on the channel hears you. One person talks at a time. Each transmission is logged with a transcript, so the channel has a memory that an LLM can summarise for people who missed it.
 
-This repository holds the server so far. The browser client is the next step.
+This repository holds the server and the web client.
 
 ## Run it
 
-Needs Node 22 or newer.
+Needs Node 22.
 
 ```bash
 npm install
-npm run dev        # server on :8080, restarts on change
+npm run dev        # server on :8080 and web client on :5173, both restart on change
 ```
 
-To check that it is up:
+Open http://localhost:5173, enter a name and join a channel. Open it again in a second window (or send someone the invite link) to have someone to talk to. Hold the round button, or the space bar, to talk.
+
+The browser asks for the microphone when you join. Without it you can still listen.
+
+To check the server on its own:
 
 ```bash
 curl http://localhost:8080/health
 curl http://localhost:8080/api/channels
 ```
 
-Clients connect by WebSocket at `ws://localhost:8080/ws`.
+Clients connect by WebSocket at `ws://localhost:8080/ws`. In development the web client reaches it through the Vite dev server, so the page and the socket share an address.
 
 Configuration is optional. Copy `.env.example` to `.env` to change it.
 
@@ -36,16 +40,23 @@ The startup log line says whether summaries are on.
 ## Checks
 
 ```bash
-npm test           # Vitest: 38 server tests (floor control, relay, transcripts, summaries, a real-socket run)
-npm run test:e2e   # Playwright: 3 checks against the running server
+npm test           # Vitest: 38 server tests and 151 web tests (components, the store, helpers)
+npm run test:e2e   # Playwright: 3 checks against the server, 2 in a real browser
 npm run lint       # ESLint
 npm run format     # Prettier check (format:fix rewrites)
 npm run typecheck
+npm run build      # production build of the web client into web/dist
 ```
 
-`npm run test:e2e` reuses a server that is already running, or starts one and stops it afterwards.
+The browser tests open Chromium windows with a simulated microphone and have them talk to each other through the real server: one holds the button, the other receives the audio, a third joins late and sees what it missed. They need Playwright's Chromium once per machine:
 
-A husky pre-commit hook runs format, tests, lint and typecheck before every commit. `npm install` sets it up.
+```bash
+npx playwright install chromium
+```
+
+`npm run test:e2e` reuses the server and web client if they are already running, or starts them and stops them afterwards.
+
+A husky pre-commit hook runs format, tests, lint, typecheck and the build before every commit. `npm install` sets it up.
 
 On GitHub, [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the same checks and the Playwright specs on every pull request to `main`.
 
@@ -53,11 +64,15 @@ Code conventions (import order, naming, where types and constants live, how test
 
 ## Deploy
 
-[render.yaml](render.yaml) is a Render Blueprint for the server. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI summaries.
+The server and the web client deploy separately.
+
+**Server on Render.** [render.yaml](render.yaml) is a Render Blueprint. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI summaries.
+
+**Web client on Vercel.** [vercel.json](vercel.json) tells Vercel to run `npm run build` and serve `web/dist`. Import the repository in Vercel and set one environment variable, `VITE_WS_URL`, to the server's socket address, for example `wss://ongea-server.onrender.com/ws`. Vercel then builds a preview for every pull request.
 
 ## Architecture
 
-![Ongea system diagram: clients connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API](docs/architecture-system.png)
+![Ongea system diagram: browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API](docs/architecture-system.png)
 
 One WebSocket per client carries JSON control messages as text frames and raw audio as binary frames. The server never mixes audio; it relays the floor holder's frames to everyone else on the channel.
 
@@ -66,7 +81,7 @@ The full write-up covers the message sequence for one transmission, the floor ru
 ## Layout
 
 ```
-shared/src/types/index.ts     wire protocol message types, used by the server (and later the web client)
+shared/src/types/index.ts     wire protocol message types, used by the server and the web client
 shared/src/constants/         the audio format and the protocol enums (error codes, release reasons)
 server/src/index.ts           entry point: reads configuration and starts listening
 server/src/createApp.ts       HTTP server (/health, /api/channels) with the gateway attached
@@ -77,8 +92,20 @@ server/src/lib/               small helpers, one function per file
 server/src/types/             option and state types, including the speech-to-text interface
 server/src/constants/         limits and defaults
 server/__tests__/             Vitest specs, mirroring server/src
-e2e/                          Playwright specs
+web/src/App.tsx               join screen or channel screen, from the store's state
+web/src/components/           JoinScreen, ChannelScreen, TalkButton, Log, CatchUp, InviteButton
+web/src/store/OngeaStore.ts   the socket and all UI state: joining, the floor, the log, reconnecting
+web/src/audio/                AudioEngine (mic capture, playback, tones) and Dictation (speech-to-text)
+web/src/hooks/                useOngea (the store's state in React), useSecondsLeft
+web/src/lib/                  small helpers, one function per file
+web/src/constants/            UI enums and limits
+web/src/types/                the UI state and browser-API types
+web/src/styles.css            the stylesheet
+web/public/capture-worklet.js turns microphone audio into 16 kHz PCM frames
+web/__tests__/                Vitest specs, mirroring web/src
+e2e/                          Playwright specs: the server alone, and browsers talking through it
 render.yaml                   Render deploy config for the server
+vercel.json                   Vercel build config for the web client
 docs/architecture.html        architecture write-up with diagrams (the source page)
 docs/architecture.png         the whole write-up as an image
 docs/architecture-system.png  the system diagram shown above
@@ -105,12 +132,15 @@ A typical session:
 - **The server owns the floor.** Only the floor holder's audio is relayed. The floor comes back on button-up, on disconnect, after `MAX_TALK_MS`, or if a client sends audio faster than real time.
 - **Dead connections are noticed.** The server pings every 15 seconds and drops anyone who misses a round, which also frees the floor.
 - **Slow listeners lose audio, not everyone.** If a listener's socket has more than about two seconds queued, frames to that listener are dropped. `/health` counts them.
-- **Transcripts come from the speaker's client for now.** `welcome.transcription` is `"client"`, so the speaker's client is expected to transcribe its own words and send `client_transcript`. Only the speaker may transcribe a transmission, and only once. The server has a `Transcriber` interface for server-side speech-to-text, with no provider wired in yet.
+- **Transcripts come from the speaker's browser for now.** `welcome.transcription` is `"client"`, so the speaker's browser transcribes its own words with the Web Speech API and sends `client_transcript`. Chrome, Edge and Safari have that API (Chrome sends the audio to Google); in Firefox a transmission is logged as voice only. Only the speaker may transcribe a transmission, and only once. The server has a `Transcriber` interface for server-side speech-to-text, with no provider wired in yet.
+- **The first word is not lost.** The browser starts capturing the moment the button goes down and holds the audio until the server grants the floor. It keeps the mic open for a moment after the button comes up, so the last word is not clipped either.
+- **A dropped connection comes back on its own.** The client reconnects with a growing delay and rejoins the same channel.
+- **"Missed" is per browser.** The client remembers the last transmission it saw on each channel and counts what was logged since.
 - **Summaries are private and streamed.** `catch_up` sends the transcribed log to Claude (`claude-opus-5-5`) and streams the answer to the person who asked.
 
 ## Not built yet
 
-- The web client: join screen, talk button, audio capture and playback, log, catch-up panel.
+- More themes: the client has one look so far, the basic one.
 - A hosted speech-to-text provider behind `Transcriber`.
 - Authentication: anyone can join any channel under any name.
 - Persistence and multi-node operation: all state is in one process's memory.

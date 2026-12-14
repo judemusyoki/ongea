@@ -1,5 +1,6 @@
 // Lib
 import { getSavedLanguage } from '@/lib/getSavedLanguage'
+import { getSavedTheme } from '@/lib/getSavedTheme'
 
 // Types
 import type { State } from '@/types/state'
@@ -11,10 +12,11 @@ import { DEFAULT_MAX_TALK_MS } from '@/constants/store'
 import { SummaryStatus } from '@/constants/SummaryStatus'
 import { TalkPhase } from '@/constants/TalkPhase'
 
-/** The state before joining anything: the join screen, nothing connected, the reading language as last chosen. */
+/** The state before joining anything: the join screen, nothing connected, the theme and reading language as last chosen. */
 export const createInitialState = (): State => {
   return {
     screen: Screen.JOIN,
+    theme: getSavedTheme(),
     connection: ConnectionStatus.CONNECTING,
     userId: null,
     name: '',

@@ -10,8 +10,8 @@ paths:
 ## Current State
 
 - **Server unit & integration tests**: Vitest — 23 spec files, 101 passing tests, in `server/__tests__/`
-- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 29 spec files, 202 passing tests, in `web/__tests__/`
-- **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 3 in Chromium against the web client
+- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 46 spec files, 343 passing tests, in `web/__tests__/`
+- **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 4 in Chromium against the web client
 - **Test runner**: Vitest (NOT Jest, NOT `node:test` — do not use `jest.fn()`, `node:assert`, etc.)
 - **Commands**: `npm test` (both workspaces), `npm run test:watch -w @ongea/web` (or `-w @ongea/server`), `npm run test:e2e`
 
@@ -156,8 +156,10 @@ describe('TalkButton', () => {
 
 - `web/__tests__/helpers/makeState.ts` — `makeState()` (joined, online, mic ready, Alice and Bob on "ops"), `makeFloor()`, `makeTransmission()`; pass a patch to change what the test is about
 - `web/__tests__/helpers/mockStore.ts` — `createMockStore()`: every store method as a `vi.fn()`
-- `web/vitest.setup.ts` adds the jest-dom matchers, an in-memory `localStorage`, and the DOM methods jsdom lacks; after each test it unmounts, clears storage and resets the page address
-- Reach for `fireEvent` only where `user-event` has no way to say it (a key repeat, the window losing focus), and say why in a comment
+- `web/__tests__/helpers/fakeContext.ts` — `createFakeContext()`: a canvas 2D context whose drawing calls are spies, with the colour of every stroke and fill recorded. The drawing functions (`drawNet`, `drawReach`) and `Mesh` are tested against it
+- `web/vitest.setup.ts` adds the jest-dom matchers, an in-memory `localStorage`, and what jsdom lacks: a few DOM methods, a canvas that hands back no context, and a `matchMedia` that answers as a laptop does (a mouse, no wish for less motion). After each test it unmounts, clears storage, and resets the page address and theme
+- A spec about a touch screen or reduced motion spies on `window.matchMedia`; a spec about layout (scrolling, sizes) spies on the getter jsdom leaves at zero (`scrollHeight`, `offsetTop`, `clientWidth`)
+- Reach for `fireEvent` only where `user-event` has no way to say it (a key repeat, the window losing focus, scrolling an element, resizing the window), and say why in a comment
 
 ## Store Test Pattern (web client)
 
@@ -185,7 +187,7 @@ Reference spec: `web/__tests__/store/OngeaStore.spec.ts`.
 - Set `E2E_SERVER_URL` / `E2E_WEB_URL` to point the specs somewhere else
 - Chromium runs with a simulated microphone (`--use-fake-device-for-media-stream`) that is granted without a prompt, so a spec can hold the talk button and another page really receives audio
 - Open one browser context per person (`browser.newContext()`); each gets its own storage and socket
-- Browser specs find elements by `data-testid`, and read state from the `data-*` attributes (`data-mode`, `data-state`) instead of colours or class names
+- Browser specs find elements by `data-testid`, and read state from the `data-*` attributes (`data-mode`, `data-state`) instead of colours or class names. The one exception is the theme spec, which compares the page background across themes to prove the stylesheet answers to `data-theme`
 - Use a fresh channel name per run (`e2e-${Date.now()}`): the server keeps its log in memory between specs
 - A layout that only breaks on a small screen gets a spec with a phone-sized viewport (`test.use({ viewport })`), like `e2e/phone.spec.ts`
 - First time on a machine: `npx playwright install chromium`

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { makeState } from './helpers/makeState'
 
@@ -13,8 +14,10 @@ vi.mock('@/store/store', async () => {
 
 import App from '@/App'
 import { createInitialState } from '@/lib/createInitialState'
+import { Theme } from '@/constants/Theme'
 
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 describe('App', () => {
   test('shows the join screen before joining', () => {
@@ -28,6 +31,47 @@ describe('App', () => {
     mocks.useOngea.mockReturnValue({ ...createInitialState(), joinError: 'Channel is full.' })
     render(<App />)
     expect(screen.getByTestId('join-error')).toHaveTextContent('Channel is full.')
+  })
+
+  test('puts the background net behind both screens', () => {
+    mocks.useOngea.mockReturnValue(createInitialState())
+    const { rerender } = render(<App />)
+    expect(screen.getByTestId('mesh')).toBeInTheDocument()
+
+    mocks.useOngea.mockReturnValue(makeState())
+    rerender(<App />)
+    expect(screen.getByTestId('mesh')).toBeInTheDocument()
+  })
+
+  test("shows the store's theme in the switch on both screens", () => {
+    mocks.useOngea.mockReturnValue({ ...createInitialState(), theme: Theme.RETRO })
+    const { rerender } = render(<App />)
+    expect(screen.getByTestId('theme-retro')).toHaveAttribute('aria-pressed', 'true')
+
+    mocks.useOngea.mockReturnValue(makeState({ theme: Theme.LIGHT }))
+    rerender(<App />)
+    expect(screen.getByTestId('theme-light')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  test('buttons on either screen fill with ink from where the pointer comes in', async () => {
+    const user = userEvent.setup()
+    mocks.useOngea.mockReturnValue(createInitialState())
+    // jsdom has no layout, so every element is given a box to be inside of.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 120, 44))
+    const { rerender } = render(<App />)
+    await user.pointer({
+      target: screen.getByTestId('join-submit'),
+      coords: { clientX: 12, clientY: 8 },
+    })
+    expect(screen.getByTestId('join-submit').style.getPropertyValue('--wash-x')).toBe('12px')
+
+    mocks.useOngea.mockReturnValue(makeState())
+    rerender(<App />)
+    await user.pointer({
+      target: screen.getByTestId('leave-button'),
+      coords: { clientX: 7, clientY: 3 },
+    })
+    expect(screen.getByTestId('leave-button').style.getPropertyValue('--wash-y')).toBe('3px')
   })
 
   test('shows the channel screen once joined', () => {

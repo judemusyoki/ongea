@@ -19,8 +19,20 @@ const InviteButton: FC = () => {
   }
 
   return (
-    <button type='button' className='ghost' data-testid='invite-button' onClick={() => void copy()}>
-      {copied ? 'Link copied' : 'Copy invite link'}
+    <button
+      type='button'
+      className='chip invite'
+      data-testid='invite-button'
+      onClick={() => void copy()}
+    >
+      {copied ? (
+        'Link copied'
+      ) : (
+        <>
+          {/* The middle word is dropped on a narrow phone, where the header is short of room. */}
+          Copy <span className='invite-word'>invite </span>link
+        </>
+      )}
     </button>
   )
 }

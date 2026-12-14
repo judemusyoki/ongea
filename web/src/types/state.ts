@@ -7,6 +7,7 @@ import type { ConnectionStatus } from '@/constants/ConnectionStatus'
 import type { Screen } from '@/constants/Screen'
 import type { SummaryStatus } from '@/constants/SummaryStatus'
 import type { TalkPhase } from '@/constants/TalkPhase'
+import type { Theme } from '@/constants/Theme'
 
 /** Who is talking right now. */
 export type Floor = {
@@ -36,6 +37,8 @@ export type Missed = {
 /** Everything the UI renders from. Owned by the store; React reads it through `useOngea`. */
 export type State = {
   screen: Screen
+  /** The look chosen on this device. */
+  theme: Theme
   connection: ConnectionStatus
   userId: string | null
   name: string

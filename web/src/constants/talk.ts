@@ -16,3 +16,9 @@ export const COUNTDOWN_TICK_MS = 250
 
 /** How long "Link copied" shows on the invite button. */
 export const COPIED_MS = 1_500
+
+/** The conversation keeps following new entries while it is scrolled this close to its end, in pixels. */
+export const FOLLOW_SLACK_PX = 48
+
+/** Space left above the "You were away" marker when the conversation is scrolled to it, in pixels. */
+export const GAP_MARGIN_PX = 8

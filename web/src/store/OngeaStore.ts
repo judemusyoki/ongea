@@ -1,4 +1,5 @@
 // Lib
+import { applyTheme } from '@/lib/applyTheme'
 import { createInitialState } from '@/lib/createInitialState'
 import { getPreference } from '@/lib/getPreference'
 import { getReconnectDelay } from '@/lib/getReconnectDelay'
@@ -35,6 +36,8 @@ import {
 } from '@/constants/store'
 import { SummaryStatus } from '@/constants/SummaryStatus'
 import { TalkPhase } from '@/constants/TalkPhase'
+import type { Theme } from '@/constants/Theme'
+import { THEME_PREFERENCE } from '@/constants/themes'
 import { Tone } from '@/constants/Tone'
 
 /** Owns the socket, the audio and all UI state. React reads it through `useOngea`. */
@@ -51,12 +54,16 @@ export class OngeaStore {
   private hangTimer: number | undefined
   private noticeTimer: number | undefined
   private granted = false
+  /** The current notice is "someone else is talking", shown because my press was refused. */
+  private refused = false
   private pending: ArrayBuffer[] = []
   private dictation: Dictation | null = null
   private heard: Promise<string> = Promise.resolve('')
 
   constructor() {
     this.audio.onFrame = (frame) => this.onFrame(frame)
+    // index.html sets the same attribute before the first paint; this keeps the two in step.
+    applyTheme(this.state.theme)
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -81,6 +88,7 @@ export class OngeaStore {
     this.wanted = { name, channel }
     this.set({
       ...createInitialState(),
+      theme: this.state.theme,
       screen: Screen.CHANNEL,
       name,
       channel,
@@ -103,7 +111,7 @@ export class OngeaStore {
     ws?.close()
     this.endTalk()
     this.audio.releaseMic()
-    this.set(createInitialState())
+    this.set({ ...createInitialState(), theme: this.state.theme })
   }
 
   /** Talk button down. */
@@ -136,11 +144,20 @@ export class OngeaStore {
     this.hangTimer = window.setTimeout(() => this.stopSending(), HANG_MS)
   }
 
-  catchUp(): void {
-    const { summary, connection, missed } = this.state
+  /** Asks for a brief of everything after `since`; by default what I missed, or the whole log if I missed nothing. */
+  catchUp(since: number | undefined = this.state.missed?.since): void {
+    const { summary, connection } = this.state
     if (summary.status === SummaryStatus.STREAMING || connection !== ConnectionStatus.ONLINE) return
     this.set({ summary: { status: SummaryStatus.STREAMING, text: '', count: 0, error: null } })
-    this.send(missed ? { type: 'catch_up', since: missed.since } : { type: 'catch_up' })
+    this.send(since ? { type: 'catch_up', since } : { type: 'catch_up' })
+  }
+
+  /** Changes the look of the app and remembers it on this device. */
+  setTheme(theme: Theme): void {
+    if (theme === this.state.theme) return
+    savePreference(THEME_PREFERENCE, theme)
+    applyTheme(theme)
+    this.set({ theme })
   }
 
   /** Picks the language transcripts and briefs are shown in. Null goes back to showing them as spoken. */
@@ -251,6 +268,7 @@ export class OngeaStore {
         this.endTalk()
         this.audio.tone(Tone.DENIED)
         this.notify(`${message.holder.name} is talking`)
+        this.refused = true
         return
 
       case 'floor_taken':
@@ -266,6 +284,8 @@ export class OngeaStore {
         return
 
       case 'floor_released':
+        // "X is talking" stops being true the moment X lets go.
+        if (this.refused) this.clearNotice()
         this.onReleased(message)
         return
 
@@ -418,8 +438,15 @@ export class OngeaStore {
 
   private notify(notice: string): void {
     window.clearTimeout(this.noticeTimer)
+    this.refused = false
     this.set({ notice })
-    this.noticeTimer = window.setTimeout(() => this.set({ notice: null }), NOTICE_MS)
+    this.noticeTimer = window.setTimeout(() => this.clearNotice(), NOTICE_MS)
+  }
+
+  private clearNotice(): void {
+    window.clearTimeout(this.noticeTimer)
+    this.refused = false
+    this.set({ notice: null })
   }
 
   private set(patch: Partial<State>): void {

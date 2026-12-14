@@ -3,6 +3,7 @@ import { type FC, useEffect, useRef } from 'react'
 
 // Lib
 import { getTalkMode } from '@/lib/getTalkMode'
+import { hasKeyboard } from '@/lib/hasKeyboard'
 import { isTyping } from '@/lib/isTyping'
 
 // Store
@@ -29,7 +30,8 @@ const TalkButton: FC<TalkButtonProps> = ({ state }) => {
   const maxTalkMs = state.maxTalkMs
   const secondsLeft = useSecondsLeft(floor, maxTalkMs)
 
-  // Loudness halo and time-limit ring, driven straight into CSS variables so React does not re-render 60 times a second.
+  // Loudness (read by the background net) and the time-limit ring, driven straight into CSS variables
+  // so React does not re-render 60 times a second.
   useEffect(() => {
     let frame = 0
     const draw = () => {
@@ -71,8 +73,12 @@ const TalkButton: FC<TalkButtonProps> = ({ state }) => {
   const detail = counting
     ? `${secondsLeft ?? 0} s left`
     : mode === TalkMode.IDLE
-      ? 'or hold space'
+      ? hasKeyboard()
+        ? 'or hold space'
+        : 'one at a time'
       : ''
+  // Pressed while someone else has the channel: the store raises a notice, the button shows it was refused.
+  const refused = mode === TalkMode.RECEIVING && Boolean(state.notice)
 
   return (
     <button
@@ -80,6 +86,7 @@ const TalkButton: FC<TalkButtonProps> = ({ state }) => {
       type='button'
       className='talk'
       data-mode={mode}
+      data-refused={refused ? 'true' : undefined}
       data-testid='talk-button'
       aria-label='Hold to talk'
       aria-pressed={mode === TalkMode.LIVE}
@@ -94,7 +101,7 @@ const TalkButton: FC<TalkButtonProps> = ({ state }) => {
       onContextMenu={(event) => event.preventDefault()}
     >
       <svg className='talk-ring' viewBox='0 0 100 100' aria-hidden='true'>
-        <circle cx='50' cy='50' r='48' pathLength='1' />
+        <circle cx='50' cy='50' r='47' pathLength='1' />
       </svg>
       <span className='talk-label' data-testid='talk-label'>
         {TALK_LABELS[mode]}

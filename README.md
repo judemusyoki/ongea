@@ -8,6 +8,8 @@ The idea I explored: **a radio channel with a memory.** Radio is live and gone t
 
 I chose the full-stack option: a working server and web client, plus a design for the parts I did not build.
 
+The screen is built around the one thing the app does. The talk button sits in the middle, the people on the channel sit above it, and the conversation reads like a chat with the catch-up button placed at the point where you stopped listening. It comes in four themes (dark, light, 90s desktop, and the plain original), switched from the header and remembered per browser. Outside the 90s theme, buttons fill with ink from wherever the pointer comes in, and the label inverts as the ink passes.
+
 ## Run it
 
 Needs Node 22.
@@ -21,7 +23,7 @@ Open http://localhost:5173 in two browser windows, join the same channel under t
 
 Two optional keys go in `.env` (copy `.env.example`), followed by a restart:
 
-- `ANTHROPIC_API_KEY` turns on AI briefs and the "Read in" language menu. Without it the panel says summaries are off and transcripts show as spoken.
+- `ANTHROPIC_API_KEY` turns on AI briefs and the "Read in" language menu. Without it the conversation says AI briefs are off and transcripts show as spoken.
 - `GEMINI_API_KEY` (or `GROQ_API_KEY`, or `DEEPGRAM_API_KEY`) moves speech-to-text to the server, so every device gets a transcript. Without any of them, each speaker's browser transcribes its own speech, which works in desktop Chrome, Edge and Safari only.
 
 Talking and listening work with neither. The startup log line says what is on.
@@ -45,7 +47,7 @@ Each speech-to-text provider also takes an optional language hint (`GEMINI_LANGU
 | Part                                                                           | Status                                                |
 | ------------------------------------------------------------------------------ | ----------------------------------------------------- |
 | Channels, presence, floor control, audio relay                                 | Built, tested                                         |
-| Web client: talk button, playback, log, reconnect                              | Built, tested in Chromium                             |
+| Web client: talk button, playback, conversation, reconnect, four themes        | Built, tested in Chromium                             |
 | Speech-to-text on the server (Gemini Transcribe, Groq Whisper or Deepgram)     | Built; see [Known gaps](#known-gaps)                  |
 | Transcripts from the speaker's browser                                         | Built, the fallback when no speech-to-text key is set |
 | AI catch-up brief (Claude, streamed)                                           | Built; see [Known gaps](#known-gaps)                  |
@@ -68,9 +70,10 @@ server/src/attachGateway.ts   WebSocket transport: validation, heartbeat, backpr
 server/src/createApp.ts       HTTP server (/health, /api/channels) with the gateway attached
 server/src/ai/                the Claude summariser and translator; speech-to-text (Gemini, Groq, Deepgram)
 server/src/types/             option and state types, including the interfaces the AI providers sit behind
-web/src/store/OngeaStore.ts   client state: socket, reconnect, talk phases, missed count, reading language
+web/src/store/OngeaStore.ts   client state: socket, reconnect, talk phases, missed count, reading language, theme
 web/src/audio/                mic capture (AudioWorklet), jitter-buffered playback, browser speech-to-text
-web/src/components/           join screen, talk button, log, reading-language menu, catch-up panel
+web/src/components/           join screen, talk side, conversation, catch-up marker, reading-language menu, theme switch, background net
+web/src/constants/themes.ts   the four themes and the default; web/src/styles.css holds each one's colours
 web/src/lib/, server/src/lib/ small helpers, one function per file
 server/__tests__/, web/__tests__/  Vitest specs, mirroring the source
 e2e/                          Playwright specs: the server alone, and browsers talking through it
@@ -197,8 +200,8 @@ npm run build      # production build of the web client into web/dist
 ```
 
 - **Server tests:** floor rules, relay, the talk limit, disconnects, backpressure, transcripts, the Gemini, Groq and Deepgram clients and the Claude translator against a local stand-in, summaries and translations with stand-in models, and runs over real sockets: one carries a clip all the way to a stand-in provider and the transcript back, another a reading language and the translations it brings.
-- **Web tests:** every component, hook and helper, and the store against a stand-in socket: joining, the talk phases, the held-back first audio, reconnecting, the missed count, the reading language.
-- **Browser tests** ([e2e/two-browsers.spec.ts](e2e/two-browsers.spec.ts), [e2e/phone.spec.ts](e2e/phone.spec.ts)): Chromium windows with a simulated microphone join, talk, get the busy refusal, release, log, use the space bar, arrive late and see a missed count, and leave. One runs at phone size and checks the page does not move under a held talk button.
+- **Web tests:** every component, hook and helper, and the store against a stand-in socket: joining, the talk phases, the held-back first audio, reconnecting, the missed count, the reading language, the theme. The background net is drawn onto a stand-in canvas.
+- **Browser tests** ([e2e/two-browsers.spec.ts](e2e/two-browsers.spec.ts), [e2e/phone.spec.ts](e2e/phone.spec.ts)): Chromium windows with a simulated microphone join, talk, get the busy refusal, release, log, use the space bar, arrive late and see the catch-up marker, and leave. One switches through the four themes and checks the choice is remembered. One runs at phone size and checks the page does not move under a held talk button.
 
 The browser tests need Playwright's Chromium once per machine (`npx playwright install chromium`). `npm run test:e2e` reuses the server and web client if they are already running, or starts them and stops them afterwards.
 
@@ -224,8 +227,8 @@ The server and the web client deploy separately.
 - Whisper can invent a short phrase for a clip that holds only noise. Clips under 300 ms are skipped; a loudness check before transcribing would be the next step.
 - Users are not told that their speech is sent to a transcription provider and to Claude. A real product needs that notice.
 - The browser tests run in desktop Chromium with a simulated microphone, plus one check at phone size. Real phones and other browsers are not covered.
+- The four themes have been looked at in desktop Chromium and at phone size only. No automated check compares how they look.
 - No authentication, no persistence, and the server does not serve the built web app: in development Vite proxies to it, and deployed they run on separate hosts.
-- One visual theme.
 
 ## How I worked
 

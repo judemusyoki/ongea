@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { makeFloor, makeState } from '../helpers/makeState'
 
@@ -15,6 +15,7 @@ import { ConnectionStatus } from '@/constants/ConnectionStatus'
 import { TalkPhase } from '@/constants/TalkPhase'
 
 beforeEach(() => vi.clearAllMocks())
+afterEach(() => vi.restoreAllMocks())
 
 describe('TalkButton', () => {
   test('invites a press when the channel is clear', () => {
@@ -25,6 +26,13 @@ describe('TalkButton', () => {
     expect(button).toHaveAttribute('aria-disabled', 'false')
     expect(screen.getByTestId('talk-label')).toHaveTextContent('Hold to talk')
     expect(screen.getByTestId('talk-detail')).toHaveTextContent('or hold space')
+  })
+
+  test('does not mention the space bar on a touch screen', () => {
+    vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: false } as MediaQueryList)
+    render(<TalkButton state={makeState()} />)
+    expect(screen.getByTestId('talk-label')).toHaveTextContent('Hold to talk')
+    expect(screen.getByTestId('talk-detail')).toHaveTextContent('one at a time')
   })
 
   test('shows on air with the time left while I am talking', () => {
@@ -40,6 +48,18 @@ describe('TalkButton', () => {
     render(<TalkButton state={makeState({ floor: makeFloor() })} />)
     expect(screen.getByTestId('talk-button')).toHaveAttribute('data-mode', 'receiving')
     expect(screen.getByTestId('talk-label')).toHaveTextContent('Listening')
+    expect(screen.getByTestId('talk-button')).not.toHaveAttribute('data-refused')
+  })
+
+  test('shows a press was refused while someone else has the channel', () => {
+    const state = makeState({ floor: makeFloor(), notice: 'Bob is talking' })
+    render(<TalkButton state={state} />)
+    expect(screen.getByTestId('talk-button')).toHaveAttribute('data-refused', 'true')
+  })
+
+  test('a notice about anything else does not mark the button refused', () => {
+    render(<TalkButton state={makeState({ notice: 'Time limit reached' })} />)
+    expect(screen.getByTestId('talk-button')).not.toHaveAttribute('data-refused')
   })
 
   test('shows calling while waiting for the floor', () => {

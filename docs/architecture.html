@@ -189,7 +189,7 @@
   <h2>System</h2>
   <figure>
     <div class="scroll">
-      <svg viewBox="0 0 1030 380" role="img" aria-label="Browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control. The hub sends the transcript log to a summarizer that calls the Claude API, and will send audio clips to a transcriber that calls a speech-to-text provider.">
+      <svg viewBox="0 0 1030 380" role="img" aria-label="Browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control. The hub sends the transcript log to a summarizer that calls the Claude API, and sends each finished audio clip to a transcriber that calls a speech-to-text provider (Gemini, Groq Whisper or Deepgram).">
         <defs>
           <marker id="s-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head" d="M0 0L10 5L0 10z"/></marker>
           <marker id="s-plan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head planned" d="M0 0L10 5L0 10z"/></marker>
@@ -226,16 +226,16 @@
         <rect class="d-box" x="666" y="65" width="110" height="65" rx="8"/>
         <text class="d-title" x="721" y="102" text-anchor="middle">Summarizer</text>
 
-        <rect class="d-box planned" x="666" y="250" width="110" height="65" rx="8"/>
+        <rect class="d-box" x="666" y="250" width="110" height="65" rx="8"/>
         <text class="d-title" x="721" y="287" text-anchor="middle">Transcriber</text>
 
         <rect class="d-box" x="870" y="65" width="140" height="65" rx="8"/>
         <text class="d-title" x="886" y="93">Claude API</text>
         <text class="d-text" x="886" y="113">claude-opus-5-5</text>
 
-        <rect class="d-box planned" x="870" y="250" width="140" height="65" rx="8"/>
+        <rect class="d-box" x="870" y="250" width="140" height="65" rx="8"/>
         <text class="d-title" x="886" y="278">Speech-to-text</text>
-        <text class="d-text" x="886" y="298">hosted provider</text>
+        <text class="d-text" x="886" y="298">Gemini Transcribe</text>
 
         <line class="d-line" x1="190" y1="105" x2="294" y2="105" marker-end="url(#s-ink)"/>
         <text class="d-label" x="242" y="96" text-anchor="middle">ptt + audio</text>
@@ -253,15 +253,15 @@
         <text class="d-label" x="823" y="88" text-anchor="middle">transcripts</text>
         <text class="d-label" x="823" y="116" text-anchor="middle">summary</text>
 
-        <line class="d-line planned" x1="606" y1="282" x2="664" y2="282" marker-end="url(#s-plan)"/>
+        <line class="d-line" x1="606" y1="282" x2="664" y2="282" marker-end="url(#s-ink)"/>
         <text class="d-label" x="635" y="273" text-anchor="middle">clip</text>
 
-        <line class="d-line planned" x1="778" y1="282" x2="868" y2="282" marker-start="url(#s-plan)" marker-end="url(#s-plan)"/>
+        <line class="d-line" x1="778" y1="282" x2="868" y2="282" marker-start="url(#s-ink)" marker-end="url(#s-ink)"/>
         <text class="d-label" x="823" y="273" text-anchor="middle">audio</text>
         <text class="d-label" x="823" y="301" text-anchor="middle">text</text>
       </svg>
     </div>
-    <figcaption>Solid boxes are built and tested. Dashed boxes are planned: hosted speech-to-text is not wired in, so each speaker's browser transcribes its own words for now. The server never mixes audio: it relays the floor holder's frames to everyone else on the channel.</figcaption>
+    <figcaption>Every box is built and tested. With no speech-to-text key set, each speaker's browser transcribes its own words instead. The server never mixes audio: it relays the floor holder's frames to everyone else on the channel.</figcaption>
   </figure>
 </section>
 
@@ -270,7 +270,7 @@
   <div class="cards">
     <article class="card">
       <div class="card-head"><h3>Web client</h3><span class="pill built">Built</span></div>
-      <p>React app. Captures the mic as PCM, plays relayed audio, shows the log and reconnects on its own. Transcribes its own speech in the browser. One theme so far.</p>
+      <p>React app. Captures the mic as PCM, plays relayed audio, shows the log and reconnects on its own. Transcribes its own speech only when the server has no speech-to-text key. One theme so far.</p>
       <span class="path">web/src/</span>
     </article>
     <article class="card">
@@ -294,9 +294,9 @@
       <span class="path">server/src/ai/ClaudeSummarizer.ts</span>
     </article>
     <article class="card">
-      <div class="card-head"><h3>Transcriber</h3><span class="pill planned">Planned</span></div>
-      <p>Slot for hosted speech-to-text. Receives one whole clip per transmission, so no streaming is needed.</p>
-      <span class="path">server/src/types/ai.ts</span>
+      <div class="card-head"><h3>Transcriber</h3><span class="pill built">Built</span></div>
+      <p>Sends one whole clip per transmission to Gemini Transcribe, Groq Whisper or Deepgram, whichever key is set, so every device gets a transcript. Not yet run against a live service.</p>
+      <span class="path">server/src/ai/</span>
     </article>
   </div>
 </section>
@@ -347,7 +347,7 @@
         <text class="d-label" x="515" y="228" text-anchor="middle">floor_released</text>
 
         <line class="d-line" x1="110" y1="276" x2="378" y2="276" marker-end="url(#q-ink)"/>
-        <text class="d-label" x="245" y="268" text-anchor="middle">client_transcript</text>
+        <text class="d-label" x="245" y="268" text-anchor="middle">client_transcript (no-key fallback)</text>
 
         <line class="d-line" x1="380" y1="312" x2="112" y2="312" marker-end="url(#q-ink)"/>
         <text class="d-label" x="245" y="304" text-anchor="middle">transcript</text>
@@ -395,7 +395,7 @@
     <table>
       <thead><tr><th>Feature</th><th>What it does</th><th>Status</th></tr></thead>
       <tbody>
-        <tr><td>Live transcript</td><td>Each transmission becomes text for the whole channel. The server accepts a transcript from the speaker's client for now; hosted speech-to-text is the upgrade.</td><td><span class="pill built">Built</span></td></tr>
+        <tr><td>Live transcript</td><td>Each transmission becomes text for the whole channel. The server transcribes each clip with Gemini Transcribe, Groq Whisper or Deepgram; the speaker's browser is the fallback when no key is set.</td><td><span class="pill built">Built</span></td></tr>
         <tr><td>Catch me up</td><td>A private, streamed briefing of what you missed. Leads with anything urgent or addressed to you.</td><td><span class="pill built">Built</span></td></tr>
         <tr><td>Radio operator</td><td>An AI member you address by callsign. It answers on the channel and waits for the floor like anyone else.</td><td><span class="pill design">Design</span></td></tr>
         <tr><td>Structured log</td><td>Turns chatter into action items, locations and urgency flags for field teams.</td><td><span class="pill design">Design</span></td></tr>
@@ -486,8 +486,9 @@
   <h2>Next</h2>
   <ol class="next">
     <li>Add the other themes and the switch between them.</li>
-    <li>Choose a speech-to-text provider, or keep browser transcripts.</li>
+    <li>Run speech-to-text against a live provider with a real key.</li>
     <li>Run the summary against the live Claude API with a real key.</li>
+    <li>Limit connections, messages and AI calls per person, and restrict which sites may connect.</li>
   </ol>
 </section>
 

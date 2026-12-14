@@ -7,7 +7,7 @@ Push-to-talk voice channels: join a channel, hold a button, and everyone else on
 - **Language**: TypeScript 6.0 (strict mode), ES modules, Node 22+
 - **Monorepo**: npm workspaces — `shared`, `server`, `web`
 - **Server**: Node `http` + `ws` (WebSocket), run with `tsx`
-- **AI**: Anthropic SDK (`@anthropic-ai/sdk`) for catch-up summaries
+- **AI**: Anthropic SDK (`@anthropic-ai/sdk`) for catch-up summaries; speech-to-text through Gemini, Groq or Deepgram over plain `fetch`
 - **Web client**: React 19 + Vite, hand-written CSS (no component library), one theme so far (the basic one)
 - **Unit & component tests**: Vitest (jsdom + `@testing-library/react` for the web client)
 - **E2E tests**: Playwright (server specs, and browser specs in Chromium)
@@ -70,7 +70,7 @@ server/src/
 ├── createApp.ts           # HTTP server (/health, /api/channels) with the gateway attached
 ├── attachGateway.ts       # WebSocket transport: validation, heartbeat, backpressure
 ├── hub/Hub.ts             # Channels, presence, floor control, transmission log
-├── ai/                    # ClaudeSummarizer and its SummaryError
+├── ai/                    # ClaudeSummarizer; the Gemini, Groq and Deepgram transcribers; chooseSpeech, startSpeech
 ├── constants/             # Limits and defaults, grouped by module
 ├── lib/                   # One small function per file
 └── types/                 # Option and state types, grouped by module
@@ -174,6 +174,8 @@ All optional. Copy `.env.example` to `.env` at the repo root.
 - `MAX_TALK_MS` — Longest single transmission (default `30000`)
 - `HISTORY_LIMIT` — Transmissions kept per channel (default `200`)
 - `ANTHROPIC_API_KEY` — Turns on AI catch-up summaries
+- `GEMINI_API_KEY`, `GROQ_API_KEY`, `DEEPGRAM_API_KEY` — Any one moves speech-to-text to the server (with several set: Groq, then Deepgram, then Gemini). With none, each speaker's browser transcribes
+- `GEMINI_LANGUAGE`, `GROQ_LANGUAGE`, `DEEPGRAM_LANGUAGE` — Optional language hint for the matching provider
 - `E2E_SERVER_URL` — Server the Playwright specs run against (default `http://localhost:8080`)
 - `E2E_WEB_URL` — Web client the Playwright specs run against (default `http://localhost:5173`)
 - `ONGEA_SERVER` — Server the Vite dev server proxies `/ws` and `/api` to (default `http://localhost:8080`)

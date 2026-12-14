@@ -6,11 +6,12 @@ import { intFromEnv } from '@/lib/intFromEnv'
 import { logEvent } from '@/lib/logEvent'
 
 // Server
+import { chooseSpeech } from '@/ai/chooseSpeech'
 import { ClaudeSummarizer } from '@/ai/ClaudeSummarizer'
+import { startSpeech } from '@/ai/startSpeech'
 import { createApp } from '@/createApp'
 
 // Constants
-import { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
 import {
   DEFAULT_HISTORY_LIMIT,
   DEFAULT_MAX_TALK_MS,
@@ -27,7 +28,12 @@ try {
 }
 
 const port = intFromEnv('PORT', DEFAULT_PORT)
-const summarizer = await ClaudeSummarizer.create()
+const [summarizer, speech] = await Promise.all([
+  ClaudeSummarizer.create(),
+  startSpeech(chooseSpeech(process.env), (provider, reason) =>
+    logEvent('transcriber_unavailable', { provider, reason }),
+  ),
+])
 
 const app = createApp({
   maxTalkMs: intFromEnv('MAX_TALK_MS', DEFAULT_MAX_TALK_MS),
@@ -35,6 +41,7 @@ const app = createApp({
   heartbeatMs: HEARTBEAT_MS,
   maxBufferedBytes: MAX_BUFFERED_BYTES,
   summarizer: summarizer ?? undefined,
+  transcriber: speech?.transcriber,
   log: logEvent,
 })
 
@@ -45,7 +52,9 @@ app.server.listen(port, () => {
     summaries: summarizer
       ? 'on'
       : 'off (no working Anthropic credentials: run `ant auth login` or set ANTHROPIC_API_KEY)',
-    transcription: TranscriptionSource.CLIENT,
+    transcription: speech
+      ? `server (${speech.provider})`
+      : "each speaker's browser (set GEMINI_API_KEY, GROQ_API_KEY or DEEPGRAM_API_KEY to transcribe on the server)",
   })
 })
 

@@ -22,11 +22,13 @@ import { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource
 import { ConnectionStatus } from '@/constants/ConnectionStatus'
 import { Screen } from '@/constants/Screen'
 import {
+  BROWSER_TRANSCRIPT_WAIT_MS,
   CHANNEL_PATTERN,
   HANG_MS,
   MAX_PENDING_FRAMES,
   NAME_MAX_CHARS,
   NOTICE_MS,
+  SERVER_TRANSCRIPT_WAIT_MS,
   SUMMARY_ERRORS,
 } from '@/constants/store'
 import { SummaryStatus } from '@/constants/SummaryStatus'
@@ -257,6 +259,7 @@ export class OngeaStore {
           log: this.state.log.map((t) =>
             t.id === message.transmissionId ? { ...t, transcript: message.text } : t,
           ),
+          transcribing: this.state.transcribing.filter((id) => id !== message.transmissionId),
         })
         return
 
@@ -308,6 +311,10 @@ export class OngeaStore {
       ]
       // Heard live, so it is not "missed", unless older missed ones are still waiting to be read.
       if (!missed) savePreference(`seen:${channel}`, String(floor.startedAt))
+      this.expectTranscript(
+        floor.transmissionId,
+        clientTranscribes ? BROWSER_TRANSCRIPT_WAIT_MS : SERVER_TRANSCRIPT_WAIT_MS,
+      )
     }
 
     if (floor.mine) {
@@ -332,6 +339,16 @@ export class OngeaStore {
       if (message.logged) this.audio.tone(Tone.ROGER)
       this.set({ floor: null, log })
     }
+  }
+
+  /** Marks an entry as waiting for its transcript, and gives up after `waitMs` (silence, or a failed transcription). */
+  private expectTranscript(id: string, waitMs: number): void {
+    this.set({ transcribing: [...this.state.transcribing, id] })
+    window.setTimeout(() => {
+      if (this.state.transcribing.includes(id)) {
+        this.set({ transcribing: this.state.transcribing.filter((other) => other !== id) })
+      }
+    }, waitMs)
   }
 
   /** Stops the mic and tells the server we are done. The server answers with `floor_released`. */

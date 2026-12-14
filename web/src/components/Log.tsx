@@ -18,7 +18,7 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
 
 const Log: FC<LogProps> = ({ state }) => {
   const list = useRef<HTMLOListElement>(null)
-  const { log, floor, caption, userId } = state
+  const { log, floor, caption, userId, transcribing } = state
 
   // Keep the newest entry in view by scrolling the list itself. `scrollIntoView` would also scroll
   // the page, which on a phone drags the talk button out from under the thumb holding it.
@@ -65,7 +65,9 @@ const Log: FC<LogProps> = ({ state }) => {
             {entry.transcript ? (
               <p>{entry.transcript}</p>
             ) : (
-              <p className='untranscribed'>Voice only, no transcript</p>
+              <p className='untranscribed'>
+                {transcribing.includes(entry.id) ? 'Transcribing…' : 'Voice only, no transcript'}
+              </p>
             )}
           </li>
         ))}

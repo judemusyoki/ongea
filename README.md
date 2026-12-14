@@ -47,7 +47,13 @@ npm run typecheck
 
 A husky pre-commit hook runs format, tests, lint and typecheck before every commit. `npm install` sets it up.
 
+On GitHub, [.github/workflows/ci.yml](.github/workflows/ci.yml) runs the same checks and the Playwright specs on every pull request to `main`.
+
 Code conventions (import order, naming, where types and constants live, how tests are written) are in [.claude/CLAUDE.md](.claude/CLAUDE.md) and [.claude/rules/](.claude/rules/).
+
+## Deploy
+
+[render.yaml](render.yaml) is a Render Blueprint for the server. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI summaries.
 
 ## Architecture
 
@@ -72,6 +78,7 @@ server/src/types/             option and state types, including the speech-to-te
 server/src/constants/         limits and defaults
 server/__tests__/             Vitest specs, mirroring server/src
 e2e/                          Playwright specs
+render.yaml                   Render deploy config for the server
 docs/architecture.html        architecture write-up with diagrams (the source page)
 docs/architecture.png         the whole write-up as an image
 docs/architecture-system.png  the system diagram shown above

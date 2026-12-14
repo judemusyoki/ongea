@@ -1,0 +1,13 @@
+# Render Blueprint for the Ongea server. In Render: New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: ongea-server
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      # Turns on AI catch-up summaries. Not stored here: Render asks for the value in its dashboard.
+      - key: ANTHROPIC_API_KEY
+        sync: false

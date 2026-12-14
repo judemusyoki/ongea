@@ -1,11 +1,23 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { makeFloor, makeState, makeTransmission } from '../helpers/makeState'
+
+vi.mock('@/store/store', async () => {
+  const { createMockStore } = await import('../helpers/mockStore')
+  return { store: createMockStore() }
+})
+
 import Log from '@/components/Log'
+import { store } from '@/store/store'
+import { Language } from '@ongea/shared/constants/Language'
 import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.clearAllMocks()
+})
 
 /** jsdom has no layout, so give every element a height to scroll through. */
 const stubScrollHeight = (height: number) =>
@@ -95,6 +107,47 @@ describe('Log', () => {
 
     rerender(<Log state={makeState({ clientTranscribes: true, canDictate: true })} />)
     expect(screen.queryByTestId('no-transcripts-hint')).not.toBeInTheDocument()
+  })
+
+  test('offers a reading language only when the server translates', () => {
+    const { rerender } = render(<Log state={makeState()} />)
+    expect(screen.queryByTestId('language-menu')).not.toBeInTheDocument()
+
+    rerender(<Log state={makeState({ translationsEnabled: true })} />)
+    expect(screen.getByTestId('language-menu')).toHaveValue('')
+
+    rerender(<Log state={makeState({ translationsEnabled: true, language: Language.DANISH })} />)
+    expect(screen.getByTestId('language-menu')).toHaveValue('da')
+  })
+
+  test('choosing a reading language tells the store', async () => {
+    const user = userEvent.setup()
+    render(<Log state={makeState({ translationsEnabled: true })} />)
+    await user.selectOptions(screen.getByTestId('language-menu'), 'Swahili')
+    expect(store.setLanguage).toHaveBeenCalledWith(Language.SWAHILI)
+  })
+
+  test('shows an entry in my language once its translation has arrived', () => {
+    const log = [
+      makeTransmission({ id: 'a', transcript: 'gate two is clear' }),
+      makeTransmission({ id: 'b', transcript: 'copy that' }),
+    ]
+    const state = makeState({
+      log,
+      translationsEnabled: true,
+      language: Language.DANISH,
+      translations: { a: 'Port to er fri.' },
+    })
+    render(<Log state={state} />)
+
+    const entries = screen.getAllByTestId('log-entry')
+    expect(within(entries[0]!).getByTestId('words')).toHaveTextContent('Port to er fri.')
+    expect(within(entries[0]!).getByTestId('words-toggle')).toBeInTheDocument()
+    expect(
+      within(entries[1]!).getByTestId('words'),
+      'still as spoken until its translation arrives',
+    ).toHaveTextContent('copy that')
+    expect(within(entries[1]!).queryByTestId('words-toggle')).not.toBeInTheDocument()
   })
 
   test('scrolls the list to its newest entry', () => {

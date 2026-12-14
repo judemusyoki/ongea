@@ -7,7 +7,7 @@ paths:
 
 ## Organization
 
-- **Shared** (`shared/src/constants/`): values both the server and the client must agree on — `Audio.ts`, `ErrorCode.ts`, `ReleaseReason.ts`, `TranscriptionSource.ts`. One export per file, file named after it.
+- **Shared** (`shared/src/constants/`): values both the server and the client must agree on — `Audio.ts`, `ErrorCode.ts`, `ReleaseReason.ts`, `TranscriptionSource.ts`, `Language.ts`, `LanguageNames.ts`. One export per file, file named after it.
 - **Workspace-level** (`server/src/constants/`, `web/src/constants/`): limits and defaults for that side only, grouped by the module that uses them — `hub.ts`, `gateway.ts`, `summarizer.ts`, `defaults.ts`
 
 ## Naming Conventions
@@ -43,6 +43,7 @@ export const MIN_TRANSCRIBE_MS = 300
 
 - Use TypeScript `enum` for fixed sets of string/number values
 - Use `as const` objects for configuration maps with more than one field
+- A lookup keyed by an enum is typed `Record<TheEnum, …>`, so adding an enum value without its entry is a type error (`LANGUAGE_NAMES: Record<Language, string>`)
 - An enum's string values are part of the wire protocol — never change one without changing both sides
 - No magic numbers in module code: a limit or default gets a named constant here, with a comment saying what it bounds
 - Keep a constant in the workspace that uses it — only promote to `shared/` if both the server and the client need it

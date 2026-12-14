@@ -11,6 +11,7 @@
 // Constants
 import type { AUDIO } from '@ongea/shared/constants/Audio'
 import type { ErrorCode } from '@ongea/shared/constants/ErrorCode'
+import type { Language } from '@ongea/shared/constants/Language'
 import type { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
 import type { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
 
@@ -50,6 +51,12 @@ export type ClientMessage =
    * `summary_delta` messages and one `summary_done`.
    */
   | { type: 'catch_up'; since?: number }
+  /**
+   * Read transcripts and briefs in this language; null for "as spoken". Kept for
+   * the life of the connection. Answered with a `translation` for each transcript
+   * already in the log, and one for each new transcript from then on.
+   */
+  | { type: 'set_language'; language: Language | null }
 
 export type ServerMessage =
   /** First message on every connection. */
@@ -63,6 +70,8 @@ export type ServerMessage =
       transcription: TranscriptionSource
       /** Whether `catch_up` is available. */
       summaries: boolean
+      /** Whether `set_language` is available. */
+      translations: boolean
     }
   | {
       type: 'joined'
@@ -90,6 +99,8 @@ export type ServerMessage =
       logged: boolean
     }
   | { type: 'transcript'; transmissionId: string; speaker: Member; startedAt: number; text: string }
+  /** To listeners who asked for `language`: that transmission's transcript, translated. */
+  | { type: 'translation'; transmissionId: string; language: Language; text: string }
   | { type: 'summary_delta'; text: string }
   /** `count` is how many transmissions were summarised; 0 means there was nothing to summarise. */
   | { type: 'summary_done'; count: number }

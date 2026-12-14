@@ -32,6 +32,9 @@ export const RECONNECT_JITTER_MS = 300
 /** Prefix for everything this app keeps in localStorage. */
 export const PREFERENCE_PREFIX = 'ongea:'
 
+/** The preference that holds the reading language: a language code, or empty for "as spoken". */
+export const LANGUAGE_PREFERENCE = 'language'
+
 /** Server errors that belong in the catch-up panel instead of the status line. */
 export const SUMMARY_ERRORS: ErrorCode[] = [
   ErrorCode.AI_UNAVAILABLE,

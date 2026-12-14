@@ -3,9 +3,10 @@ import { describe, expect, test } from 'vitest'
 
 import { Hub } from '@/hub/Hub'
 import type { ServerMessage } from '@ongea/shared/types'
-import type { Summarizer, Transcriber } from '@/types/ai'
+import type { Summarizer, Transcriber, Translator } from '@/types/ai'
 import type { Connection, HubOptions } from '@/types/hub'
 import { ErrorCode } from '@ongea/shared/constants/ErrorCode'
+import { Language } from '@ongea/shared/constants/Language'
 import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
 import { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
 
@@ -75,6 +76,7 @@ describe('Hub: joining', () => {
     expect(welcome.audio.sampleRate).toBe(16_000)
     expect(welcome.transcription).toBe(TranscriptionSource.CLIENT)
     expect(welcome.summaries).toBe(false)
+    expect(welcome.translations).toBe(false)
   })
 
   test('joining returns the member list and tells the others', () => {
@@ -362,5 +364,229 @@ describe('Hub: catch-up summaries', () => {
 
     expect(aborted).toBe(true)
     expect(alice.all('error')).toHaveLength(0)
+  })
+})
+
+/** A stand-in translator that tags the text with the language, and records every call. */
+const fakeTranslator = () => {
+  const calls: string[] = []
+  const translator: Translator = {
+    async translate(text, language) {
+      calls.push(`${language}: ${text}`)
+      return `[${language}] ${text}`
+    },
+  }
+  return { calls, translator }
+}
+
+describe('Hub: reading language', () => {
+  test('a listener who sets a language gets each new transcript translated, and nobody else does', async () => {
+    const { calls, translator } = fakeTranslator()
+    const { hub, connect } = setup({ translator })
+    const alice = connect('alice', 'ops')
+    const bob = connect('bob', 'ops')
+    const carol = connect('carol', 'ops')
+    expect(alice.last('welcome').translations).toBe(true)
+    hub.handleMessage('bob', { type: 'set_language', language: Language.DANISH })
+    hub.handleMessage('carol', { type: 'set_language', language: Language.DANISH })
+
+    talk(hub, alice, 'gate two is clear')
+    await sleep(10)
+
+    expect(calls, 'one model call, however many people read that language').toEqual([
+      'da: gate two is clear',
+    ])
+    expect(bob.last('transcript').text, 'the original still goes to everyone').toBe(
+      'gate two is clear',
+    )
+    expect(bob.last('translation')).toEqual({
+      type: 'translation',
+      transmissionId: bob.last('transcript').transmissionId,
+      language: Language.DANISH,
+      text: '[da] gate two is clear',
+    })
+    expect(carol.all('translation')).toHaveLength(1)
+    expect(alice.all('translation')).toHaveLength(0)
+
+    hub.handleMessage('bob', { type: 'set_language', language: null })
+    talk(hub, alice, 'truck is here')
+    await sleep(10)
+    expect(bob.all('translation'), 'back to "as spoken"').toHaveLength(1)
+    expect(carol.all('translation')).toHaveLength(2)
+  })
+
+  test('the original transcript is sent before its translation', async () => {
+    const { translator } = fakeTranslator()
+    const { hub, connect } = setup({ translator })
+    const alice = connect('alice', 'ops')
+    const bob = connect('bob', 'ops')
+    hub.handleMessage('bob', { type: 'set_language', language: Language.SWAHILI })
+
+    talk(hub, alice, 'gate two is clear')
+    await sleep(10)
+
+    const types = bob.sent.map((m) => m.type)
+    expect(types.indexOf('transcript')).toBeGreaterThan(-1)
+    expect(types.indexOf('translation')).toBeGreaterThan(types.indexOf('transcript'))
+  })
+
+  test('setting a language, or joining with one set, translates the log already there', async () => {
+    const { calls, translator } = fakeTranslator()
+    const { hub, connect } = setup({ translator })
+    const alice = connect('alice', 'ops')
+    talk(hub, alice, 'one')
+    talk(hub, alice, 'two')
+    // Logged, never transcribed: nothing to translate.
+    hub.handleMessage('alice', { type: 'ptt_down' })
+    hub.handleAudio('alice', frame())
+    hub.handleMessage('alice', { type: 'ptt_up' })
+
+    const bob = connect('bob', 'ops')
+    hub.handleMessage('bob', { type: 'set_language', language: Language.SWAHILI })
+    await sleep(10)
+    expect(
+      bob
+        .all('translation')
+        .map((t) => t.text)
+        .sort(),
+    ).toEqual(['[sw] one', '[sw] two'])
+
+    // Carol sets her language before joining, as the web client does on connecting.
+    const carol = connect('carol')
+    hub.handleMessage('carol', { type: 'set_language', language: Language.SWAHILI })
+    hub.handleMessage('carol', { type: 'join', channel: 'ops', name: 'carol' })
+    await sleep(10)
+    expect(carol.all('translation')).toHaveLength(2)
+    expect(calls, 'translations already made are reused').toHaveLength(2)
+
+    hub.handleMessage('carol', { type: 'set_language', language: Language.DANISH })
+    await sleep(10)
+    expect(
+      carol
+        .all('translation')
+        .slice(2)
+        .map((t) => t.language),
+    ).toEqual([Language.DANISH, Language.DANISH])
+  })
+
+  test('a translation that arrives after the listener changed language or left is not sent', async () => {
+    let finish: (text: string) => void = () => {}
+    const translator: Translator = {
+      translate: () => new Promise<string>((resolve) => (finish = resolve)),
+    }
+    const { hub, connect } = setup({ translator })
+    const alice = connect('alice', 'ops')
+    talk(hub, alice, 'gate two is clear')
+
+    const bob = connect('bob', 'ops')
+    hub.handleMessage('bob', { type: 'set_language', language: Language.DANISH })
+    hub.handleMessage('bob', { type: 'set_language', language: null })
+    finish('Port to er fri.')
+    await sleep(10)
+    expect(bob.all('translation'), 'he went back to "as spoken"').toHaveLength(0)
+
+    const carol = connect('carol', 'ops')
+    hub.handleMessage('carol', { type: 'set_language', language: Language.SWAHILI })
+    hub.handleMessage('carol', { type: 'leave' })
+    finish('Lango la pili liko wazi.')
+    await sleep(10)
+    expect(carol.all('translation'), 'she left the channel').toHaveLength(0)
+  })
+
+  test('a failed translation sends nothing, leaves the original in place and is tried again later', async () => {
+    let fail = true
+    const events: string[] = []
+    const translator: Translator = {
+      async translate(text) {
+        if (fail) throw new Error('model unavailable')
+        return `oversat: ${text}`
+      },
+    }
+    const { hub, connect } = setup({ translator, log: (event) => events.push(event) })
+    const alice = connect('alice', 'ops')
+    const bob = connect('bob', 'ops')
+    hub.handleMessage('bob', { type: 'set_language', language: Language.DANISH })
+    talk(hub, alice, 'gate two is clear')
+    await sleep(10)
+    expect(bob.all('translation')).toHaveLength(0)
+    expect(bob.all('error')).toHaveLength(0)
+    expect(bob.last('transcript').text).toBe('gate two is clear')
+    expect(events).toContain('translate_failed')
+
+    fail = false
+    hub.handleMessage('bob', { type: 'set_language', language: Language.DANISH })
+    await sleep(10)
+    expect(bob.last('translation').text).toBe('oversat: gate two is clear')
+  })
+
+  test('a translation that comes back empty is not sent', async () => {
+    const translator: Translator = { translate: async () => '   ' }
+    const { hub, connect } = setup({ translator })
+    const alice = connect('alice', 'ops')
+    const bob = connect('bob', 'ops')
+    hub.handleMessage('bob', { type: 'set_language', language: Language.DANISH })
+    talk(hub, alice, 'gate two is clear')
+    await sleep(10)
+    expect(bob.all('translation')).toHaveLength(0)
+  })
+
+  test('only what is still in the log is translated for someone who joins later', async () => {
+    const { calls, translator } = fakeTranslator()
+    const { hub, connect } = setup({ translator, historyLimit: 1 })
+    const alice = connect('alice', 'ops')
+    connect('bob', 'ops')
+    hub.handleMessage('bob', { type: 'set_language', language: Language.DANISH })
+    talk(hub, alice, 'one')
+    talk(hub, alice, 'two')
+    await sleep(10)
+    expect(calls).toEqual(['da: one', 'da: two'])
+
+    // Only "two" is still in the log, so only "two" is translated for someone who joins now.
+    const carol = connect('carol')
+    hub.handleMessage('carol', { type: 'set_language', language: Language.DANISH })
+    hub.handleMessage('carol', { type: 'join', channel: 'ops', name: 'carol' })
+    await sleep(10)
+    expect(carol.all('translation').map((t) => t.text)).toEqual(['[da] two'])
+    expect(calls, 'and that one is reused').toHaveLength(2)
+  })
+
+  test('without a translator the language setting is ignored', async () => {
+    const requests: (string | undefined)[] = []
+    const { hub, connect } = setup({
+      summarizer: {
+        async summarize(request) {
+          requests.push(request.language)
+        },
+      },
+    })
+    const alice = connect('alice', 'ops')
+    expect(alice.last('welcome').translations).toBe(false)
+    hub.handleMessage('alice', { type: 'set_language', language: Language.DANISH })
+    talk(hub, alice, 'hello')
+    hub.handleMessage('alice', { type: 'catch_up' })
+    await sleep(10)
+    expect(alice.all('translation')).toHaveLength(0)
+    expect(requests).toEqual([undefined])
+  })
+
+  test("the catch-up brief is asked for in the listener's language, by name", async () => {
+    const requests: (string | undefined)[] = []
+    const { translator } = fakeTranslator()
+    const { hub, connect } = setup({
+      translator,
+      summarizer: {
+        async summarize(request) {
+          requests.push(request.language)
+        },
+      },
+    })
+    const alice = connect('alice', 'ops')
+    talk(hub, alice, 'hello')
+    hub.handleMessage('alice', { type: 'catch_up' })
+    await sleep(10)
+    hub.handleMessage('alice', { type: 'set_language', language: Language.DANISH })
+    hub.handleMessage('alice', { type: 'catch_up' })
+    await sleep(10)
+    expect(requests).toEqual([undefined, 'Danish'])
   })
 })

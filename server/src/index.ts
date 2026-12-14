@@ -8,6 +8,7 @@ import { logEvent } from '@/lib/logEvent'
 // Server
 import { chooseSpeech } from '@/ai/chooseSpeech'
 import { ClaudeSummarizer } from '@/ai/ClaudeSummarizer'
+import { ClaudeTranslator } from '@/ai/ClaudeTranslator'
 import { startSpeech } from '@/ai/startSpeech'
 import { createApp } from '@/createApp'
 
@@ -28,8 +29,9 @@ try {
 }
 
 const port = intFromEnv('PORT', DEFAULT_PORT)
-const [summarizer, speech] = await Promise.all([
+const [summarizer, translator, speech] = await Promise.all([
   ClaudeSummarizer.create(),
+  ClaudeTranslator.create(),
   startSpeech(chooseSpeech(process.env), (provider, reason) =>
     logEvent('transcriber_unavailable', { provider, reason }),
   ),
@@ -41,6 +43,7 @@ const app = createApp({
   heartbeatMs: HEARTBEAT_MS,
   maxBufferedBytes: MAX_BUFFERED_BYTES,
   summarizer: summarizer ?? undefined,
+  translator: translator ?? undefined,
   transcriber: speech?.transcriber,
   log: logEvent,
 })
@@ -52,6 +55,7 @@ app.server.listen(port, () => {
     summaries: summarizer
       ? 'on'
       : 'off (no working Anthropic credentials: run `ant auth login` or set ANTHROPIC_API_KEY)',
+    translations: translator ? 'on' : 'off (same credentials as summaries)',
     transcription: speech
       ? `server (${speech.provider})`
       : "each speaker's browser (set GEMINI_API_KEY, GROQ_API_KEY or DEEPGRAM_API_KEY to transcribe on the server)",

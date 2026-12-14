@@ -48,7 +48,8 @@ p {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
   color: inherit;
 }
@@ -513,6 +514,65 @@ input {
   gap: 12px;
 }
 
+/* The log's heading: the title and the count on the left, the reading language on the right. */
+.log .panel-head {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px 12px;
+}
+
+/* With no language menu the count sits on the right, as in the other panels. */
+.log .panel-head .eyebrow:last-child {
+  margin-left: auto;
+}
+
+/* Reading language: transcripts and briefs are translated into it. "As spoken" leaves them alone. */
+.read-in {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 11px/1 var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.read-in select {
+  height: 32px;
+  max-width: 170px;
+  padding: 0 28px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background-color: var(--bg);
+  /* A caret drawn from two triangles, so it takes the text colour. */
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 15px) 50%,
+    calc(100% - 10px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--ink);
+  font: 500 13px/1 var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.read-in select:hover {
+  border-color: var(--muted);
+}
+
+.read-in select:focus-visible {
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+
 .entries {
   flex: 1;
   min-height: 120px;
@@ -568,6 +628,26 @@ input {
 .untranscribed {
   color: var(--muted);
   font-style: italic;
+}
+
+/* A translated entry says so, and shows the words as spoken underneath on request. */
+.entry .translated {
+  display: block;
+  margin-top: 2px;
+  padding: 4px 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.entry .translated:hover {
+  color: var(--ink);
+}
+
+.entry .spoken {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
 }
 
 /* Phones: one column, talk button first, the page scrolls. */

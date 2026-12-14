@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 
 import { createInitialState } from '@/lib/createInitialState'
+import { Language } from '@ongea/shared/constants/Language'
 import { ConnectionStatus } from '@/constants/ConnectionStatus'
 import { Screen } from '@/constants/Screen'
 import { SummaryStatus } from '@/constants/SummaryStatus'
@@ -17,6 +18,14 @@ describe('createInitialState', () => {
     expect(state.log).toEqual([])
     expect(state.transcribing).toEqual([])
     expect(state.floor).toBeNull()
+    expect(state.translationsEnabled).toBe(false)
+    expect(state.translations).toEqual({})
+  })
+
+  test('reads transcripts as spoken unless a language was chosen on this device', () => {
+    expect(createInitialState().language).toBeNull()
+    localStorage.setItem('ongea:language', 'da')
+    expect(createInitialState().language).toBe(Language.DANISH)
   })
 
   test('returns a fresh object each time', () => {

@@ -66,7 +66,7 @@ export default TalkButton
 ## State
 
 - All app state lives in `OngeaStore` (`web/src/store/`). `App` reads it once with `useOngea()` and passes `state` down as a prop.
-- Components act by calling the store singleton: `store.join()`, `store.press()`, `store.release()`, `store.catchUp()`, `store.markSeen()`, `store.leave()`. They never touch the socket or the audio engine themselves.
+- Components act by calling the store singleton: `store.join()`, `store.press()`, `store.release()`, `store.catchUp()`, `store.markSeen()`, `store.setLanguage()`, `store.leave()`. They never touch the socket or the audio engine themselves.
 - Anything worked out from the state (the talk button's mode, the status line) is a `lib/` function, so it can be tested without rendering.
 - `useState` in a component is for what only that component cares about: form fields, a "copied" flash.
 

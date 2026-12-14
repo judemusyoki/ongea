@@ -2,6 +2,7 @@
 import type { Member, Transmission } from '@ongea/shared/types'
 
 // Constants
+import type { Language } from '@ongea/shared/constants/Language'
 import type { ConnectionStatus } from '@/constants/ConnectionStatus'
 import type { Screen } from '@/constants/Screen'
 import type { SummaryStatus } from '@/constants/SummaryStatus'
@@ -41,6 +42,12 @@ export type State = {
   channel: string
   maxTalkMs: number
   summariesEnabled: boolean
+  /** True when the server can translate transcripts. */
+  translationsEnabled: boolean
+  /** The language I read transcripts in. Null shows them as spoken. */
+  language: Language | null
+  /** Transcripts in my language, by transmission id. An entry without one shows as spoken. */
+  translations: Record<string, string>
   /** True when the server expects each speaker's browser to supply the transcript. */
   clientTranscribes: boolean
   canDictate: boolean

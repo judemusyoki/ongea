@@ -55,6 +55,11 @@ export class SocketClient {
     return this.take(this.messages, (m) => m.type === type, `"${type}"`) as Promise<Of<T>>
   }
 
+  /** Whether a message of this type has arrived and not been taken yet. Does not wait. */
+  has(type: ServerMessage['type']): boolean {
+    return this.messages.some((m) => m.type === type)
+  }
+
   nextAudio(): Promise<Buffer> {
     return this.take(this.audio, () => true, 'an audio frame')
   }

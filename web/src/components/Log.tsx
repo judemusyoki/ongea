@@ -4,6 +4,10 @@ import { type FC, useEffect, useRef } from 'react'
 // Lib
 import { formatSeconds } from '@/lib/formatSeconds'
 
+// Components
+import LanguageMenu from '@/components/LanguageMenu'
+import Words from '@/components/Words'
+
 // Types
 import type { State } from '@/types/state'
 
@@ -18,7 +22,7 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-d
 
 const Log: FC<LogProps> = ({ state }) => {
   const list = useRef<HTMLOListElement>(null)
-  const { log, floor, caption, userId, transcribing } = state
+  const { log, floor, caption, userId, transcribing, language, translations } = state
 
   // Keep the newest entry in view by scrolling the list itself. `scrollIntoView` would also scroll
   // the page, which on a phone drags the talk button out from under the thumb holding it.
@@ -34,6 +38,7 @@ const Log: FC<LogProps> = ({ state }) => {
       <header className='panel-head'>
         <h2>Log</h2>
         <span className='eyebrow'>{log.length} transmissions</span>
+        {state.translationsEnabled && <LanguageMenu language={language} />}
       </header>
 
       {noTranscripts && (
@@ -63,7 +68,11 @@ const Log: FC<LogProps> = ({ state }) => {
               {entry.endReason === ReleaseReason.DISCONNECTED && <span>lost connection</span>}
             </div>
             {entry.transcript ? (
-              <p>{entry.transcript}</p>
+              <Words
+                spoken={entry.transcript}
+                translated={translations[entry.id]}
+                language={language}
+              />
             ) : (
               <p className='untranscribed'>
                 {transcribing.includes(entry.id) ? 'Transcribing…' : 'Voice only, no transcript'}

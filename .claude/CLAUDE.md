@@ -1,6 +1,6 @@
 # Ongea Sasa
 
-Push-to-talk voice channels: join a channel, hold a button, and everyone else on the channel hears you. One person talks at a time. Every transmission is logged with a transcript, so an LLM can brief anyone who missed it.
+Push-to-talk voice channels: join a channel, hold a button, and everyone else on the channel hears you. One person talks at a time. Every transmission is logged with a transcript, so an LLM can brief anyone who missed it and translate it for anyone who reads another language.
 
 The product is called **Ongea Sasa** (Swahili for "talk now"): that is the name in the page title, the join screen and the docs, and it is live at https://ongea-sasa.vercel.app. In code the short form stays: the repository and packages are `ongea` / `@ongea/*`, the store is `OngeaStore`, the server on Render is `ongea-server`.
 
@@ -9,7 +9,7 @@ The product is called **Ongea Sasa** (Swahili for "talk now"): that is the name 
 - **Language**: TypeScript 6.0 (strict mode), ES modules, Node 22+
 - **Monorepo**: npm workspaces — `shared`, `server`, `web`
 - **Server**: Node `http` + `ws` (WebSocket), run with `tsx`
-- **AI**: Anthropic SDK (`@anthropic-ai/sdk`) for catch-up summaries; speech-to-text through Gemini, Groq or Deepgram over plain `fetch`
+- **AI**: Anthropic SDK (`@anthropic-ai/sdk`) for catch-up summaries and transcript translation; speech-to-text through Gemini, Groq or Deepgram over plain `fetch`
 - **Web client**: React 19 + Vite, hand-written CSS (no component library), one theme so far (the basic one)
 - **Unit & component tests**: Vitest (jsdom + `@testing-library/react` for the web client)
 - **E2E tests**: Playwright (server specs, and browser specs in Chromium)
@@ -65,14 +65,14 @@ import { MAX_PAYLOAD_BYTES } from '@/constants/gateway'
 
 ```
 shared/src/                # The wire protocol, used by both sides ("global" code)
-├── constants/             # AUDIO format and protocol enums — one export per file
+├── constants/             # AUDIO format, protocol enums and the language list — one export per file
 └── types/index.ts         # Message and record types
 server/src/
 ├── index.ts               # Entry point: reads configuration, starts listening
 ├── createApp.ts           # HTTP server (/health, /api/channels) with the gateway attached
 ├── attachGateway.ts       # WebSocket transport: validation, heartbeat, backpressure
 ├── hub/Hub.ts             # Channels, presence, floor control, transmission log
-├── ai/                    # ClaudeSummarizer; the Gemini, Groq and Deepgram transcribers; chooseSpeech, startSpeech
+├── ai/                    # ClaudeSummarizer, ClaudeTranslator; the Gemini, Groq and Deepgram transcribers; chooseSpeech, startSpeech
 ├── constants/             # Limits and defaults, grouped by module
 ├── lib/                   # One small function per file
 └── types/                 # Option and state types, grouped by module
@@ -80,7 +80,7 @@ server/__tests__/          # Vitest specs, mirroring server/src
 web/src/
 ├── main.tsx               # Entry point: mounts <App />
 ├── App.tsx                # Join screen or channel screen, from the store's state
-├── components/            # JoinScreen, ChannelScreen, TalkButton, Log, CatchUp, InviteButton
+├── components/            # JoinScreen, ChannelScreen, TalkButton, Log, Words, LanguageMenu, CatchUp, InviteButton
 ├── hooks/                 # useOngea (the store's state), useSecondsLeft
 ├── store/                 # OngeaStore (socket + state machine) and the `store` singleton
 ├── audio/                 # AudioEngine (mic capture, playback, tones), Dictation (speech-to-text)
@@ -175,7 +175,7 @@ All optional. Copy `.env.example` to `.env` at the repo root.
 - `PORT` — HTTP and WebSocket port (default `8080`)
 - `MAX_TALK_MS` — Longest single transmission (default `30000`)
 - `HISTORY_LIMIT` — Transmissions kept per channel (default `200`)
-- `ANTHROPIC_API_KEY` — Turns on AI catch-up summaries
+- `ANTHROPIC_API_KEY` — Turns on AI catch-up summaries and transcript translation (the "Read in" menu)
 - `GEMINI_API_KEY`, `GROQ_API_KEY`, `DEEPGRAM_API_KEY` — Any one moves speech-to-text to the server (with several set: Groq, then Deepgram, then Gemini). With none, each speaker's browser transcribes
 - `GEMINI_LANGUAGE`, `GROQ_LANGUAGE`, `DEEPGRAM_LANGUAGE` — Optional language hint for the matching provider
 - `E2E_SERVER_URL` — Server the Playwright specs run against (default `http://localhost:8080`)

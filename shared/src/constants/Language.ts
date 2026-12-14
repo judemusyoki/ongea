@@ -1,0 +1,20 @@
+/** A language a listener can ask to read transcripts in. The server only ever translates into one of these. */
+export enum Language {
+  ENGLISH = 'en',
+  SWAHILI = 'sw',
+  DANISH = 'da',
+  GERMAN = 'de',
+  FRENCH = 'fr',
+  SPANISH = 'es',
+  PORTUGUESE = 'pt',
+  ITALIAN = 'it',
+  DUTCH = 'nl',
+  SWEDISH = 'sv',
+  NORWEGIAN = 'nb',
+  FINNISH = 'fi',
+  POLISH = 'pl',
+  ARABIC = 'ar',
+  HINDI = 'hi',
+  CHINESE = 'zh',
+  JAPANESE = 'ja',
+}

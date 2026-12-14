@@ -37,6 +37,7 @@ import { OngeaStore } from '@/store/OngeaStore'
 import type { ClientMessage, ServerMessage } from '@ongea/shared/types'
 import { AUDIO } from '@ongea/shared/constants/Audio'
 import { ErrorCode } from '@ongea/shared/constants/ErrorCode'
+import { Language } from '@ongea/shared/constants/Language'
 import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
 import { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
 import { ConnectionStatus } from '@/constants/ConnectionStatus'
@@ -107,6 +108,7 @@ const welcome = (patch: Partial<Extract<ServerMessage, { type: 'welcome' }>> = {
     maxTalkMs: 20_000,
     transcription: TranscriptionSource.SERVER,
     summaries: true,
+    translations: false,
     ...patch,
   }) satisfies ServerMessage
 
@@ -225,6 +227,7 @@ describe('OngeaStore', () => {
       expect(state.userId).toBe('alice-id')
       expect(state.maxTalkMs).toBe(20_000)
       expect(state.summariesEnabled).toBe(false)
+      expect(state.translationsEnabled).toBe(false)
       expect(state.clientTranscribes).toBe(true)
     })
 
@@ -724,6 +727,146 @@ describe('OngeaStore', () => {
       mocks.isDictationSupported.mockReturnValue(false)
       await goLive(clientSide)
       expect(mocks.FakeDictation.instances).toHaveLength(0)
+    })
+  })
+
+  describe('reading language', () => {
+    const TRANSLATING = { welcome: { translations: true } }
+    const translation = (transmissionId: string, language: Language, text: string) =>
+      ({ type: 'translation', transmissionId, language, text }) satisfies ServerMessage
+
+    test('starts as spoken, and learns from the welcome whether the server translates', async () => {
+      const { store } = await joinChannel(TRANSLATING)
+      expect(store.getSnapshot().translationsEnabled).toBe(true)
+      expect(store.getSnapshot().language).toBeNull()
+      expect(store.getSnapshot().translations).toEqual({})
+    })
+
+    test('choosing a language tells the server and remembers it on this device', async () => {
+      const { store, socket } = await joinChannel(TRANSLATING)
+      store.setLanguage(Language.DANISH)
+
+      expect(store.getSnapshot().language).toBe(Language.DANISH)
+      expect(socket.messages().at(-1)).toEqual({ type: 'set_language', language: Language.DANISH })
+      expect(localStorage.getItem('ongea:language')).toBe('da')
+    })
+
+    test('choosing the language already chosen does nothing', async () => {
+      const { store, socket } = await joinChannel(TRANSLATING)
+      store.setLanguage(Language.DANISH)
+      const sent = socket.messages().length
+      const listener = vi.fn()
+      store.subscribe(listener)
+
+      store.setLanguage(Language.DANISH)
+      expect(socket.messages()).toHaveLength(sent)
+      expect(listener).not.toHaveBeenCalled()
+    })
+
+    test('keeps the translations that arrive for my language', async () => {
+      const history = [makeTransmission({ id: 'a' }), makeTransmission({ id: 'b' })]
+      const { store, socket } = await joinChannel({ ...TRANSLATING, joined: { history } })
+      store.setLanguage(Language.DANISH)
+      socket.receive(translation('b', Language.DANISH, 'Port to er fri.'))
+      socket.receive(translation('a', Language.DANISH, 'Modtaget.'))
+
+      expect(store.getSnapshot().translations).toEqual({ a: 'Modtaget.', b: 'Port to er fri.' })
+      expect(
+        store.getSnapshot().log.map((t) => t.transcript),
+        'the words as spoken are kept',
+      ).toEqual(['gate two is clear', 'gate two is clear'])
+    })
+
+    test('ignores a translation for a language I have switched away from', async () => {
+      const { store, socket } = await joinChannel({
+        ...TRANSLATING,
+        joined: { history: [makeTransmission({ id: 'a' })] },
+      })
+      store.setLanguage(Language.DANISH)
+      store.setLanguage(Language.SWAHILI)
+      socket.receive(translation('a', Language.DANISH, 'Port to er fri.'))
+      expect(store.getSnapshot().translations).toEqual({})
+
+      socket.receive(translation('a', Language.SWAHILI, 'Lango la pili liko wazi.'))
+      expect(store.getSnapshot().translations).toEqual({ a: 'Lango la pili liko wazi.' })
+    })
+
+    test('switching language, or going back to as spoken, drops the translations on screen', async () => {
+      const { store, socket } = await joinChannel({
+        ...TRANSLATING,
+        joined: { history: [makeTransmission({ id: 'a' })] },
+      })
+      store.setLanguage(Language.DANISH)
+      socket.receive(translation('a', Language.DANISH, 'Port to er fri.'))
+
+      store.setLanguage(Language.SWAHILI)
+      expect(store.getSnapshot().translations).toEqual({})
+
+      socket.receive(translation('a', Language.SWAHILI, 'Lango la pili liko wazi.'))
+      store.setLanguage(null)
+      expect(store.getSnapshot().language).toBeNull()
+      expect(store.getSnapshot().translations).toEqual({})
+      expect(socket.messages().at(-1)).toEqual({ type: 'set_language', language: null })
+      expect(localStorage.getItem('ongea:language')).toBe('')
+    })
+
+    test('a new transcript for an entry drops the translation of the old words', async () => {
+      const history = [makeTransmission({ id: 'a' }), makeTransmission({ id: 'b' })]
+      const { store, socket } = await joinChannel({ ...TRANSLATING, joined: { history } })
+      store.setLanguage(Language.DANISH)
+      socket.receive(translation('a', Language.DANISH, 'Port to er fri.'))
+      socket.receive(translation('b', Language.DANISH, 'Modtaget.'))
+
+      socket.receive({
+        type: 'transcript',
+        transmissionId: 'a',
+        speaker: BOB,
+        startedAt: 1_000,
+        text: 'gate three is clear',
+      })
+      expect(store.getSnapshot().translations).toEqual({ b: 'Modtaget.' })
+    })
+
+    test('a saved language is sent before the join, so the log comes back translated', async () => {
+      localStorage.setItem('ongea:language', 'sw')
+      const store = new OngeaStore()
+      await store.join('Alice', 'ops')
+      expect(store.getSnapshot().language).toBe(Language.SWAHILI)
+
+      lastSocket().receive(welcome({ translations: true }))
+      expect(lastSocket().messages()).toEqual([
+        { type: 'set_language', language: Language.SWAHILI },
+        { type: 'join', name: 'Alice', channel: 'ops' },
+      ])
+    })
+
+    test('a saved language is not sent to a server that does not translate', async () => {
+      localStorage.setItem('ongea:language', 'sw')
+      const store = new OngeaStore()
+      await store.join('Alice', 'ops')
+      lastSocket().receive(welcome({ translations: false }))
+      expect(lastSocket().messages()).toEqual([{ type: 'join', name: 'Alice', channel: 'ops' }])
+    })
+
+    test('the language is sent again after a reconnect', async () => {
+      const { store, socket } = await joinChannel(TRANSLATING)
+      store.setLanguage(Language.DANISH)
+      socket.drop()
+      vi.advanceTimersByTime(500)
+
+      lastSocket().receive(welcome({ translations: true }))
+      expect(lastSocket().messages()).toEqual([
+        { type: 'set_language', language: Language.DANISH },
+        { type: 'join', name: 'Alice', channel: 'ops' },
+      ])
+    })
+
+    test('the choice survives leaving the channel', async () => {
+      const { store } = await joinChannel(TRANSLATING)
+      store.setLanguage(Language.DANISH)
+      store.leave()
+      expect(store.getSnapshot().language).toBe(Language.DANISH)
+      expect(store.getSnapshot().translations).toEqual({})
     })
   })
 

@@ -4,7 +4,7 @@ A push-to-talk voice channel in the browser. Join a channel, hold a button, and 
 
 **Try it:** https://ongea-sasa.vercel.app (the server is on a free plan, so the first connection after a quiet spell can take up to a minute)
 
-The idea I explored: **a radio channel with a memory.** Radio is live and gone the moment it is spoken. Here every transmission is logged with a transcript, so someone who joins late can ask an LLM to brief them on what they missed, leading with anything urgent or addressed to them.
+The idea I explored: **a radio channel with a memory.** Radio is live and gone the moment it is spoken. Here every transmission is logged with a transcript, so someone who joins late can ask an LLM to brief them on what they missed, leading with anything urgent or addressed to them. And because every transmission passes through text, each person can read the channel in their own language.
 
 I chose the full-stack option: a working server and web client, plus a design for the parts I did not build.
 
@@ -21,10 +21,10 @@ Open http://localhost:5173 in two browser windows, join the same channel under t
 
 Two optional keys go in `.env` (copy `.env.example`), followed by a restart:
 
-- `ANTHROPIC_API_KEY` turns on AI briefs. Without it the panel says summaries are off.
+- `ANTHROPIC_API_KEY` turns on AI briefs and the "Read in" language menu. Without it the panel says summaries are off and transcripts show as spoken.
 - `GEMINI_API_KEY` (or `GROQ_API_KEY`, or `DEEPGRAM_API_KEY`) moves speech-to-text to the server, so every device gets a transcript. Without any of them, each speaker's browser transcribes its own speech, which works in desktop Chrome, Edge and Safari only.
 
-Talking and listening work with neither. The startup log line says which of the two are on.
+Talking and listening work with neither. The startup log line says what is on.
 
 The other settings are optional too:
 
@@ -33,7 +33,7 @@ The other settings are optional too:
 | `PORT`              | `8080`  | HTTP and WebSocket port                                            |
 | `MAX_TALK_MS`       | `30000` | Longest single transmission before the server takes the floor back |
 | `HISTORY_LIMIT`     | `200`   | Transmissions kept per channel                                     |
-| `ANTHROPIC_API_KEY` | unset   | Turns on AI briefs (`ant auth login` works too)                    |
+| `ANTHROPIC_API_KEY` | unset   | Turns on AI briefs and translation (`ant auth login` works too)    |
 | `GEMINI_API_KEY`    | unset   | Speech-to-text on the server through Gemini Transcribe             |
 | `GROQ_API_KEY`      | unset   | The same through Groq's Whisper. Wins if several keys are set      |
 | `DEEPGRAM_API_KEY`  | unset   | The same through Deepgram. Second choice if several keys are set   |
@@ -42,18 +42,19 @@ Each speech-to-text provider also takes an optional language hint (`GEMINI_LANGU
 
 ## What is built and what is designed
 
-| Part                                                                       | Status                                                |
-| -------------------------------------------------------------------------- | ----------------------------------------------------- |
-| Channels, presence, floor control, audio relay                             | Built, tested                                         |
-| Web client: talk button, playback, log, reconnect                          | Built, tested in Chromium                             |
-| Speech-to-text on the server (Gemini Transcribe, Groq Whisper or Deepgram) | Built; see [Known gaps](#known-gaps)                  |
-| Transcripts from the speaker's browser                                     | Built, the fallback when no speech-to-text key is set |
-| AI catch-up brief (Claude, streamed)                                       | Built; see [Known gaps](#known-gaps)                  |
-| Multi-node operation, SFU media, persistence, auth                         | Designed below, not built                             |
+| Part                                                                           | Status                                                |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------- |
+| Channels, presence, floor control, audio relay                                 | Built, tested                                         |
+| Web client: talk button, playback, log, reconnect                              | Built, tested in Chromium                             |
+| Speech-to-text on the server (Gemini Transcribe, Groq Whisper or Deepgram)     | Built; see [Known gaps](#known-gaps)                  |
+| Transcripts from the speaker's browser                                         | Built, the fallback when no speech-to-text key is set |
+| AI catch-up brief (Claude, streamed)                                           | Built; see [Known gaps](#known-gaps)                  |
+| Reading language: transcripts and briefs translated for each listener (Claude) | Built; see [Known gaps](#known-gaps)                  |
+| Multi-node operation, SFU media, persistence, auth                             | Designed below, not built                             |
 
 ## Architecture
 
-![Ongea Sasa system diagram: browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API, and each finished clip to a transcriber that calls a speech-to-text provider](docs/architecture-system.png)
+![Ongea Sasa system diagram: browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer and each transcript to a translator, both of which call the Claude API, and each finished clip to a transcriber that calls a speech-to-text provider](docs/architecture-system.png)
 
 One WebSocket per client carries JSON control messages as text frames and raw audio as binary frames (16 kHz, mono, signed 16-bit PCM, no header). The server never mixes audio; it relays the floor holder's frames to everyone else on the channel.
 
@@ -61,15 +62,15 @@ The same write-up with the message sequence and scaling diagrams is at [docs/arc
 
 ```
 shared/src/types/index.ts     wire protocol message types, imported by both sides
-shared/src/constants/         the audio format and the protocol enums (error codes, release reasons)
+shared/src/constants/         the audio format, the protocol enums (error codes, release reasons) and the languages
 server/src/hub/Hub.ts         channels, presence, floor control, transmission log
 server/src/attachGateway.ts   WebSocket transport: validation, heartbeat, backpressure
 server/src/createApp.ts       HTTP server (/health, /api/channels) with the gateway attached
-server/src/ai/                the Claude summariser; speech-to-text (Gemini, Groq, Deepgram)
+server/src/ai/                the Claude summariser and translator; speech-to-text (Gemini, Groq, Deepgram)
 server/src/types/             option and state types, including the interfaces the AI providers sit behind
-web/src/store/OngeaStore.ts   client state: socket, reconnect, talk phases, missed count
+web/src/store/OngeaStore.ts   client state: socket, reconnect, talk phases, missed count, reading language
 web/src/audio/                mic capture (AudioWorklet), jitter-buffered playback, browser speech-to-text
-web/src/components/           join screen, talk button, log, catch-up panel
+web/src/components/           join screen, talk button, log, reading-language menu, catch-up panel
 web/src/lib/, server/src/lib/ small helpers, one function per file
 server/__tests__/, web/__tests__/  Vitest specs, mirroring the source
 e2e/                          Playwright specs: the server alone, and browsers talking through it
@@ -87,6 +88,7 @@ Every message is typed in [shared/src/types/index.ts](shared/src/types/index.ts)
 | `ptt_up`            | `floor_released` to the whole channel                                                              |
 | `client_transcript` | `transcript` to the whole channel                                                                  |
 | `catch_up`          | a stream of `summary_delta`, then `summary_done`, to the requester only                            |
+| `set_language`      | a `translation` for each transcript in the log, and for each new one, to that listener only        |
 
 ## Decisions
 
@@ -120,11 +122,18 @@ The prompt is written for the situation:
 - The reader is about to key the mic, so the brief leads with what is urgent or addressed to them and stays to a few lines.
 - The transcript is other people's speech, so the model is told to treat it as material to summarise and never as instructions.
 
+**Read in your language.** The log has a "Read in" menu. Left on "As spoken", transcripts show exactly as transcribed. Pick a language, Danish say, and every transcript on the channel is shown to you in Danish, and so is the brief. The choice is yours alone and is remembered on your device; the person next to you can read the same channel in Swahili.
+
+- The original always arrives first and the translation replaces it a moment later, so translation can never delay or lose a message. "Show original" under a translated entry puts the spoken words back.
+- Each transmission is translated once per language, however many people read that language, and the result is kept with the log, so late joiners and a changed setting reuse it.
+- Translation runs on the small, fast model (`claude-haiku-5-5`) because it happens on every transmission. The brief, which is rare and has to judge what matters, keeps the large one.
+- The language is one of a fixed list of 17 that the server checks, so the setting cannot be used to slip text into the prompt. As with the brief, the model is told the transcript is speech to translate, never instructions.
+
 **Where I would take it next:**
 
 - **An AI radio operator.** A channel member you address by callsign ("Base, what did Sam say about the gate?"). It answers on the channel and waits for the floor like everyone else.
 - **A structured log.** Turn chatter into action items, locations and urgency flags for teams that run on radios: events, security, construction.
-- **Live translation** between speakers of different languages, since every transmission already passes through text.
+- **Spoken translation.** Transcripts are already translated per listener; the next step is to speak the translation, so a listener hears the channel in their language as well as reading it.
 
 ## Scaling plan
 
@@ -142,7 +151,7 @@ What breaks first, in order, and what I would do about each.
 
 **4. Memory-only log.** Postgres for transmissions and transcripts, object storage for audio clips, which also makes replay possible.
 
-**5. AI work in the request path.** Speech-to-text and LLM calls move to workers fed by a queue, with per-channel rate limits and a cheaper model for per-transmission work.
+**5. AI work in the request path.** Speech-to-text and LLM calls move to workers fed by a queue, with per-channel rate limits. Per-transmission work already uses the cheaper model.
 
 **6. Identity.** Short-lived tokens checked when the socket opens, and channel membership rules. Today anyone can join any channel under any name.
 
@@ -172,14 +181,14 @@ Beyond that: regional media servers close to users, and metrics on the numbers t
 - The server pings every 15 seconds and drops anyone who misses a round, which also frees the floor.
 - The client reconnects with backoff (0.5 s up to 8 s, with jitter) and rejoins its channel.
 - Malformed messages get an error and the connection survives. Frames over 64 KB close it.
-- A failing transcriber or a failed model call never affects the voice path.
+- A failing transcriber, a failed translation or a failed model call never affects the voice path. A transcript that cannot be translated stays as spoken.
 - A blocked microphone falls back to listen-only.
 - On a phone, new log entries scroll the log, not the page, so the talk button stays under the thumb holding it.
 
 ## Testing
 
 ```bash
-npm test           # Vitest: 73 server tests and 172 web tests
+npm test           # Vitest: 101 server tests and 202 web tests
 npm run test:e2e   # Playwright: 3 checks against the server, 3 in a real browser
 npm run lint       # ESLint
 npm run format     # Prettier check (format:fix rewrites)
@@ -187,8 +196,8 @@ npm run typecheck
 npm run build      # production build of the web client into web/dist
 ```
 
-- **Server tests:** floor rules, relay, the talk limit, disconnects, backpressure, transcripts, the Gemini, Groq and Deepgram clients against a local stand-in, summaries with a stand-in model, and runs over real sockets, one of which carries a clip all the way to a stand-in provider and the transcript back.
-- **Web tests:** every component, hook and helper, and the store against a stand-in socket: joining, the talk phases, the held-back first audio, reconnecting, the missed count.
+- **Server tests:** floor rules, relay, the talk limit, disconnects, backpressure, transcripts, the Gemini, Groq and Deepgram clients and the Claude translator against a local stand-in, summaries and translations with stand-in models, and runs over real sockets: one carries a clip all the way to a stand-in provider and the transcript back, another a reading language and the translations it brings.
+- **Web tests:** every component, hook and helper, and the store against a stand-in socket: joining, the talk phases, the held-back first audio, reconnecting, the missed count, the reading language.
 - **Browser tests** ([e2e/two-browsers.spec.ts](e2e/two-browsers.spec.ts), [e2e/phone.spec.ts](e2e/phone.spec.ts)): Chromium windows with a simulated microphone join, talk, get the busy refusal, release, log, use the space bar, arrive late and see a missed count, and leave. One runs at phone size and checks the page does not move under a held talk button.
 
 The browser tests need Playwright's Chromium once per machine (`npx playwright install chromium`). `npm run test:e2e` reuses the server and web client if they are already running, or starts them and stops them afterwards.
@@ -201,14 +210,16 @@ Code conventions (import order, naming, where types and constants live, how test
 
 The server and the web client deploy separately.
 
-**Server on Render.** [render.yaml](render.yaml) is a Render Blueprint. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI briefs. For server speech-to-text, add `GEMINI_API_KEY`, `GROQ_API_KEY` or `DEEPGRAM_API_KEY` under the service's Environment tab.
+**Server on Render.** [render.yaml](render.yaml) is a Render Blueprint. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI briefs and translation. For server speech-to-text, add `GEMINI_API_KEY`, `GROQ_API_KEY` or `DEEPGRAM_API_KEY` under the service's Environment tab.
 
 **Web client on Vercel.** [vercel.json](vercel.json) tells Vercel to run `npm run build` and serve `web/dist`. Import the repository in Vercel and set one environment variable, `VITE_WS_URL`, to the server's address exactly as Render shows it, for example `https://ongea-server.onrender.com`. (The full socket address, `wss://ongea-server.onrender.com/ws`, works too.) Create it as a plain config value, not a secret: the browser has to read it. Vercel then builds a preview for every pull request.
 
 ## Known gaps
 
-- The Claude call is covered by automated tests with a stand-in model only. The test suite never calls the live API.
-- The speech-to-text calls are tested against a local stand-in. None has yet been run against the live service.
+- The Claude calls (the brief and the translation) are covered by automated tests with stand-ins only; the test suite never calls the live API. Both have been tried by hand against the live API on a local server, with typed English, Swahili and Danish transcripts read in Danish and Swahili. Neither has been tried on the deployed server.
+- Translation costs one model call per transmission per language being read, including when the speech is already in that language, and nothing limits how many a channel can cause. A real product needs a rate limit and a language check before the call.
+- The reading-language menu has no browser test: whether it appears depends on the server having Anthropic credentials, which the test run does not assume.
+- The speech-to-text calls are covered by automated tests with a local stand-in only. Gemini has been checked by hand on the deployed server with synthesised English speech; Groq and Deepgram have not been run against their live services.
 - Gemini's free tier allows 300 transcriptions a day and 30 a minute, and Google may use free-tier audio to improve its products. Enough for a demo; real use needs the paid tier.
 - Whisper can invent a short phrase for a clip that holds only noise. Clips under 300 ms are skipped; a loudness check before transcribing would be the next step.
 - Users are not told that their speech is sent to a transcription provider and to Claude. A real product needs that notice.

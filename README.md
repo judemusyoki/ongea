@@ -54,6 +54,7 @@ Each speech-to-text provider also takes an optional language hint (`GEMINI_LANGU
 | Transcripts from the speaker's browser                                         | Built, the fallback when no speech-to-text key is set |
 | AI catch-up brief (Claude, streamed)                                           | Built; see [Known gaps](#known-gaps)                  |
 | Reading language: transcripts and briefs translated for each listener (Claude) | Built; see [Known gaps](#known-gaps)                  |
+| Saving the conversation, with its brief, as a PDF or a text file               | Built, tested in Chromium                             |
 | Multi-node operation, SFU media, persistence, auth                             | Designed below, not built                             |
 
 ## Architecture

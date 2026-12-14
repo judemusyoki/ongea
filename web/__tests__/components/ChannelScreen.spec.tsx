@@ -72,10 +72,30 @@ describe('ChannelScreen', () => {
     expect(screen.getByTestId('status-detail')).toHaveAttribute('data-alert', 'true')
   })
 
-  test('announces the status to screen readers', () => {
+  test('reads the headline to screen readers when it changes, and not the line under it', () => {
     render(<ChannelScreen state={makeState()} />)
-    expect(screen.getByRole('status')).toContainElement(screen.getByTestId('status-headline'))
-    expect(screen.getByRole('status')).toContainElement(screen.getByTestId('status-detail'))
+    const headline = screen.getByTestId('status-headline')
+    expect(headline).toHaveAttribute('aria-live', 'polite')
+    expect(headline).toHaveAttribute('aria-atomic', 'true')
+    expect(screen.getByTestId('status-detail').closest('[aria-live], [role="status"]')).toBeNull()
+  })
+
+  test('reads a notice to screen readers', () => {
+    render(<ChannelScreen state={makeState({ notice: 'Time limit reached' })} />)
+    const spoken = screen.getByTestId('spoken-notice')
+    expect(spoken).toHaveAttribute('role', 'status')
+    expect(spoken).toHaveTextContent('Time limit reached')
+  })
+
+  test('does not read out a refused press, which has its own tone', () => {
+    render(<ChannelScreen state={makeState({ floor: makeFloor(), notice: 'Bob is talking' })} />)
+    expect(screen.getByTestId('spoken-notice')).toBeEmptyDOMElement()
+    expect(screen.getByTestId('status-detail')).toHaveTextContent('Bob has the channel')
+  })
+
+  test('puts the focus on the talk button on arriving', () => {
+    render(<ChannelScreen state={makeState()} />)
+    expect(screen.getByTestId('talk-button')).toHaveFocus()
   })
 
   test('shows the theme in use, and the switch changes it', async () => {

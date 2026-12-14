@@ -22,3 +22,9 @@ export const FOLLOW_SLACK_PX = 48
 
 /** Space left above the "You were away" marker when the conversation is scrolled to it, in pixels. */
 export const GAP_MARGIN_PX = 8
+
+/** A click this soon after a hold ended is the browser finishing that hold, not a new press, in milliseconds. */
+export const CLICK_AFTER_HOLD_MS = 400
+
+/** Seconds before the talk limit at which a screen reader says time is nearly up. */
+export const TALK_WARNING_S = 5

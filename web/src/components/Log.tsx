@@ -144,6 +144,9 @@ const Log: FC<LogProps> = ({ state }) => {
       <ol
         className='entries'
         ref={list}
+        // A list that scrolls must take the focus, or the arrow keys cannot scroll it in every browser.
+        tabIndex={0}
+        aria-label='Transmissions'
         data-testid='log-entries'
         onScroll={(event) => {
           following.current = isNearBottom(event.currentTarget)

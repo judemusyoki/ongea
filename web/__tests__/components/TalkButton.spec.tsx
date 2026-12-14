@@ -142,6 +142,167 @@ describe('TalkButton', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
+  test('is named by its label and described by the line under it', () => {
+    const { rerender } = render(<TalkButton state={makeState()} />)
+    const button = screen.getByTestId('talk-button')
+    expect(button).toHaveAccessibleName('Hold to talk')
+    expect(button).toHaveAccessibleDescription('or hold space')
+
+    const floor = makeFloor({ mine: true, receivedAt: Date.now() })
+    rerender(<TalkButton state={makeState({ talk: TalkPhase.LIVE, floor, maxTalkMs: 30_000 })} />)
+    expect(button).toHaveAccessibleName('On air')
+    expect(button).toHaveAccessibleDescription('30 s left')
+
+    rerender(<TalkButton state={makeState({ talk: TalkPhase.REQUESTING })} />)
+    expect(button).toHaveAccessibleName('Calling')
+    expect(button).not.toHaveAttribute('aria-describedby')
+  })
+
+  test('takes the focus when the channel screen opens', () => {
+    render(<TalkButton state={makeState()} />)
+    expect(screen.getByTestId('talk-button')).toHaveFocus()
+  })
+
+  test('a mouse click is one press and one release, not a second press', async () => {
+    const user = userEvent.setup()
+    render(<TalkButton state={makeState()} />)
+
+    await user.click(screen.getByTestId('talk-button'))
+    expect(store.press).toHaveBeenCalledTimes(1)
+    expect(store.release).toHaveBeenCalledTimes(1)
+  })
+
+  test('Enter starts talking without being held', async () => {
+    const user = userEvent.setup()
+    render(<TalkButton state={makeState()} />)
+
+    await user.keyboard('{Enter}')
+    expect(store.press).toHaveBeenCalledTimes(1)
+    expect(store.release).not.toHaveBeenCalled()
+  })
+
+  test('Enter stops talking when I am on air or still asking for the channel', async () => {
+    const user = userEvent.setup()
+    const floor = makeFloor({ mine: true, receivedAt: Date.now() })
+    const { rerender } = render(<TalkButton state={makeState({ talk: TalkPhase.LIVE, floor })} />)
+
+    await user.keyboard('{Enter}')
+    expect(store.release).toHaveBeenCalledTimes(1)
+
+    rerender(<TalkButton state={makeState({ talk: TalkPhase.REQUESTING })} />)
+    await user.keyboard('{Enter}')
+    expect(store.release).toHaveBeenCalledTimes(2)
+    expect(store.press).not.toHaveBeenCalled()
+  })
+
+  test('Enter held down does not switch talking on and off', () => {
+    render(<TalkButton state={makeState()} />)
+    // user-event cannot mark a key press as a repeat. False means the browser's click was stopped.
+    const allowed = fireEvent.keyDown(screen.getByTestId('talk-button'), {
+      key: 'Enter',
+      repeat: true,
+    })
+    expect(allowed).toBe(false)
+  })
+
+  test("a screen reader's press, which cannot be held, starts talking with its click", () => {
+    render(<TalkButton state={makeState()} />)
+    const button = screen.getByTestId('talk-button')
+
+    // user-event only makes presses with a size. A screen reader's has none, and ends at once.
+    fireEvent.pointerDown(button, { width: 0, height: 0 })
+    fireEvent.pointerUp(button, { width: 0, height: 0 })
+    expect(store.press).not.toHaveBeenCalled()
+    expect(button.setPointerCapture).not.toHaveBeenCalled()
+
+    fireEvent.click(button)
+    expect(store.press).toHaveBeenCalledTimes(1)
+  })
+
+  test('the space bar on the focused talk button is a hold, with no click after it', async () => {
+    const user = userEvent.setup()
+    render(<TalkButton state={makeState()} />)
+    expect(screen.getByTestId('talk-button')).toHaveFocus()
+
+    await user.keyboard('[Space>]')
+    expect(store.press).toHaveBeenCalledTimes(1)
+    await user.keyboard('[/Space]')
+    expect(store.release).toHaveBeenCalledTimes(1)
+    expect(store.press).toHaveBeenCalledTimes(1)
+  })
+
+  test('the space bar presses another button it was tabbed to, and does not talk', async () => {
+    const user = userEvent.setup()
+    const leave = vi.fn()
+    render(
+      <>
+        <TalkButton state={makeState()} />
+        <button data-testid='leave' onClick={leave}>
+          Leave
+        </button>
+      </>,
+    )
+    await user.tab()
+    expect(screen.getByTestId('leave')).toHaveFocus()
+    await user.keyboard('[Space]')
+
+    expect(store.press).not.toHaveBeenCalled()
+    expect(leave).toHaveBeenCalledTimes(1)
+  })
+
+  test('the space bar still talks on a button that was clicked, not tabbed to', async () => {
+    const user = userEvent.setup()
+    const leave = vi.fn()
+    render(
+      <>
+        <TalkButton state={makeState()} />
+        <button data-testid='leave' onClick={leave}>
+          Leave
+        </button>
+      </>,
+    )
+    // Tabbing first, then a click: the click is what counts.
+    await user.tab()
+    await user.click(screen.getByTestId('leave'))
+    expect(screen.getByTestId('leave')).toHaveFocus()
+    await user.keyboard('[Space>]')
+
+    expect(store.press).toHaveBeenCalledTimes(1)
+    expect(leave).toHaveBeenCalledTimes(1)
+  })
+
+  test('says once that time is nearly up, near the end of my own turn', () => {
+    const state = (secondsAgo: number, overrides = {}) =>
+      makeState({
+        talk: TalkPhase.LIVE,
+        floor: makeFloor({ mine: true, receivedAt: Date.now() - secondsAgo * 1000 }),
+        maxTalkMs: 30_000,
+        ...overrides,
+      })
+    const { rerender } = render(<TalkButton state={state(10)} />)
+    const warning = screen.getByTestId('talk-warning')
+    expect(warning).toHaveAttribute('role', 'status')
+    expect(warning).toBeEmptyDOMElement()
+
+    rerender(<TalkButton state={state(25.5)} />)
+    expect(warning).toHaveTextContent('5 seconds left')
+    // The same words as the seconds run down, so it is read out once.
+    rerender(<TalkButton state={state(28)} />)
+    expect(warning).toHaveTextContent('5 seconds left')
+  })
+
+  test("does not warn about time on a very short limit or on someone else's turn", () => {
+    const mine = makeFloor({ mine: true, receivedAt: Date.now() - 4_000 })
+    const { rerender } = render(
+      <TalkButton state={makeState({ talk: TalkPhase.LIVE, floor: mine, maxTalkMs: 8_000 })} />,
+    )
+    expect(screen.getByTestId('talk-warning')).toBeEmptyDOMElement()
+
+    const theirs = makeFloor({ receivedAt: Date.now() - 27_000 })
+    rerender(<TalkButton state={makeState({ floor: theirs, maxTalkMs: 30_000 })} />)
+    expect(screen.getByTestId('talk-warning')).toBeEmptyDOMElement()
+  })
+
   test('leaving the window releases the button', () => {
     render(<TalkButton state={makeState({ talk: TalkPhase.LIVE })} />)
     // user-event has no way to take focus away from the whole window.

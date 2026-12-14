@@ -1,9 +1,15 @@
 import { render, screen, within } from '@testing-library/react'
-import { describe, expect, test } from 'vitest'
+import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { makeFloor, makeState, makeTransmission } from '../helpers/makeState'
 import Log from '@/components/Log'
 import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
+
+afterEach(() => vi.restoreAllMocks())
+
+/** jsdom has no layout, so give every element a height to scroll through. */
+const stubScrollHeight = (height: number) =>
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(height)
 
 describe('Log', () => {
   test('says so when nothing has been said', () => {
@@ -77,8 +83,23 @@ describe('Log', () => {
     expect(screen.queryByTestId('no-transcripts-hint')).not.toBeInTheDocument()
   })
 
-  test('scrolls the newest entry into view', () => {
+  test('scrolls the list to its newest entry', () => {
+    stubScrollHeight(480)
     render(<Log state={makeState({ log: [makeTransmission()] })} />)
-    expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'end' })
+    expect(screen.getByTestId('log-entries').scrollTop).toBe(480)
+  })
+
+  test('follows the list down as entries arrive', () => {
+    const scrollHeight = stubScrollHeight(480)
+    const { rerender } = render(<Log state={makeState({ log: [makeTransmission()] })} />)
+
+    scrollHeight.mockReturnValue(560)
+    rerender(<Log state={makeState({ log: [makeTransmission()], floor: makeFloor() })} />)
+    expect(screen.getByTestId('log-entries').scrollTop).toBe(560)
+  })
+
+  test('never scrolls the page itself', () => {
+    render(<Log state={makeState({ log: [makeTransmission()], floor: makeFloor() })} />)
+    expect(Element.prototype.scrollIntoView).not.toHaveBeenCalled()
   })
 })

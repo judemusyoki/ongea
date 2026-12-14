@@ -10,8 +10,8 @@ paths:
 ## Current State
 
 - **Server unit & integration tests**: Vitest — 9 spec files, 38 passing tests, in `server/__tests__/`
-- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 25 spec files, 151 passing tests, in `web/__tests__/`
-- **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 2 in Chromium against the web client
+- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 25 spec files, 153 passing tests, in `web/__tests__/`
+- **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 3 in Chromium against the web client
 - **Test runner**: Vitest (NOT Jest, NOT `node:test` — do not use `jest.fn()`, `node:assert`, etc.)
 - **Commands**: `npm test` (both workspaces), `npm run test:watch -w @ongea/web` (or `-w @ongea/server`), `npm run test:e2e`
 
@@ -162,6 +162,7 @@ Reference spec: `web/__tests__/store/OngeaStore.spec.ts`.
 - Open one browser context per person (`browser.newContext()`); each gets its own storage and socket
 - Browser specs find elements by `data-testid`, and read state from the `data-*` attributes (`data-mode`, `data-state`) instead of colours or class names
 - Use a fresh channel name per run (`e2e-${Date.now()}`): the server keeps its log in memory between specs
+- A layout that only breaks on a small screen gets a spec with a phone-sized viewport (`test.use({ viewport })`), like `e2e/phone.spec.ts`
 - First time on a machine: `npx playwright install chromium`
 
 ```typescript

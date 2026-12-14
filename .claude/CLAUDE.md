@@ -177,4 +177,4 @@ All optional. Copy `.env.example` to `.env` at the repo root.
 - `E2E_SERVER_URL` — Server the Playwright specs run against (default `http://localhost:8080`)
 - `E2E_WEB_URL` — Web client the Playwright specs run against (default `http://localhost:5173`)
 - `ONGEA_SERVER` — Server the Vite dev server proxies `/ws` and `/api` to (default `http://localhost:8080`)
-- `VITE_WS_URL` — Socket address baked into a deployed web build, for when the page and the server are on different hosts (e.g. `wss://ongea-server.onrender.com/ws`). Unset, the client uses `/ws` on its own host.
+- `VITE_WS_URL` — The server's address, baked into a deployed web build, for when the page and the server are on different hosts. Either form works: the plain web address (`https://ongea-server.onrender.com`) or the full socket address (`wss://ongea-server.onrender.com/ws`). Unset, the client uses `/ws` on its own host.

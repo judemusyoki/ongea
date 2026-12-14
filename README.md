@@ -68,7 +68,7 @@ The server and the web client deploy separately.
 
 **Server on Render.** [render.yaml](render.yaml) is a Render Blueprint. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI summaries.
 
-**Web client on Vercel.** [vercel.json](vercel.json) tells Vercel to run `npm run build` and serve `web/dist`. Import the repository in Vercel and set one environment variable, `VITE_WS_URL`, to the server's socket address, for example `wss://ongea-server.onrender.com/ws`. Vercel then builds a preview for every pull request.
+**Web client on Vercel.** [vercel.json](vercel.json) tells Vercel to run `npm run build` and serve `web/dist`. Import the repository in Vercel and set one environment variable, `VITE_WS_URL`, to the server's address exactly as Render shows it, for example `https://ongea-server.onrender.com`. (The full socket address, `wss://ongea-server.onrender.com/ws`, works too.) Create it as a plain config value, not a secret: the browser has to read it. Vercel then builds a preview for every pull request.
 
 ## Architecture
 

@@ -1,6 +1,8 @@
-# Ongea
+# Ongea Sasa
 
 Push-to-talk voice channels: join a channel, hold a button, and everyone else on the channel hears you. One person talks at a time. Every transmission is logged with a transcript, so an LLM can brief anyone who missed it.
+
+The product is called **Ongea Sasa** (Swahili for "talk now"): that is the name in the page title, the join screen and the docs, and it is live at https://ongea-sasa.vercel.app. In code the short form stays: the repository and packages are `ongea` / `@ongea/*`, the store is `OngeaStore`, the server on Render is `ongea-server`.
 
 ## Tech Stack
 

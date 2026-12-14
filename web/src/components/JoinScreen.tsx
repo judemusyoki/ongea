@@ -36,7 +36,7 @@ const JoinScreen: FC<JoinScreenProps> = ({ error }) => {
       <form className='join-card' onSubmit={submit}>
         <div className='brand'>
           <span className='brand-led' aria-hidden='true' />
-          <h1>Ongea</h1>
+          <h1>Ongea Sasa</h1>
         </div>
         <p className='join-lede'>
           Hold to talk. One voice at a time. An AI brief for anyone who missed it.

@@ -30,14 +30,15 @@ How work reaches `main`: on a branch, through a pull request, after the checks p
 
 `main` requires these status checks before a PR can merge:
 
-| Check        | Runs                                      | Defined in                 |
-| ------------ | ----------------------------------------- | -------------------------- |
-| `Checks`     | Prettier, ESLint, typecheck, Vitest       | `.github/workflows/ci.yml` |
-| `Playwright` | the E2E specs against a real server       | `.github/workflows/ci.yml` |
-| `Vercel`     | a preview build of the web client (later) | Vercel's GitHub app        |
+| Check        | Runs                                                      | Defined in                 |
+| ------------ | --------------------------------------------------------- | -------------------------- |
+| `Checks`     | Prettier, ESLint, typecheck, Vitest, the web client build | `.github/workflows/ci.yml` |
+| `Playwright` | the E2E specs: the server, and the web client in Chromium | `.github/workflows/ci.yml` |
+| `Vercel`     | a preview deployment of the web client (`vercel.json`)    | Vercel's GitHub app        |
 
 - The check names are the job names in `ci.yml`. Renaming a job means updating the required checks in the repo settings.
 - A new kind of check (a build, a new test suite) goes in `ci.yml` as a step of an existing job where it fits, so the required list stays short.
+- The `Vercel` check only exists once the repository is imported in Vercel's dashboard. Add it to the required checks after its first run.
 - Run `sh .husky/pre-commit` and `npm run test:e2e` locally before pushing: they are the same checks CI runs.
 
 ## Don't

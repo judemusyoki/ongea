@@ -9,11 +9,11 @@ paths:
 
 ## Current State
 
-- **Unit & integration tests**: Vitest — 9 spec files, 38 passing tests, all in `server/__tests__/`
-- **Component tests**: Vitest + `@testing-library/react` in `web/__tests__/` — arrive with the web client
-- **E2E tests**: Playwright in `e2e/` — 3 specs against the running server; browser specs arrive with the web client
+- **Server unit & integration tests**: Vitest — 9 spec files, 38 passing tests, in `server/__tests__/`
+- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 25 spec files, 151 passing tests, in `web/__tests__/`
+- **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 2 in Chromium against the web client
 - **Test runner**: Vitest (NOT Jest, NOT `node:test` — do not use `jest.fn()`, `node:assert`, etc.)
-- **Commands**: `npm test`, `npm run test:watch`, `npm run test:e2e`
+- **Commands**: `npm test` (both workspaces), `npm run test:watch -w @ongea/web` (or `-w @ongea/server`), `npm run test:e2e`
 
 ## Test File Location & Naming
 
@@ -95,35 +95,74 @@ Reference spec: `server/__tests__/integration/createApp.spec.ts`.
 
 ## Component Test Pattern (web client)
 
+Components take the state as a prop and call the store singleton, so a spec builds a state with `makeState()` and replaces the store with spies. `vi.mock` goes above the import of the component.
+
 ```typescript
-import { describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { makeFloor, makeState } from '../helpers/makeState'
+
+vi.mock('@/store/store', async () => {
+  const { createMockStore } = await import('../helpers/mockStore')
+  return { store: createMockStore() }
+})
 
 import TalkButton from '@/components/TalkButton'
+import { store } from '@/store/store'
+
+beforeEach(() => vi.clearAllMocks())
 
 describe('TalkButton', () => {
-  test('renders the label', () => {
-    render(<TalkButton disabled={false} onPress={vi.fn()} onRelease={vi.fn()} />)
-    expect(screen.getByTestId('talk-button')).toBeInTheDocument()
+  test('shows listening while someone else is talking', () => {
+    render(<TalkButton state={makeState({ floor: makeFloor() })} />)
+    expect(screen.getByTestId('talk-label')).toHaveTextContent('Listening')
   })
 
-  test('calls onPress when the button is pressed', async () => {
-    const onPress = vi.fn()
-    render(<TalkButton disabled={false} onPress={onPress} onRelease={vi.fn()} />)
-    await userEvent.pointer({ keys: '[MouseLeft>]', target: screen.getByTestId('talk-button') })
-    expect(onPress).toHaveBeenCalledTimes(1)
+  test('pressing the button asks for the floor', async () => {
+    const user = userEvent.setup()
+    render(<TalkButton state={makeState()} />)
+    await user.pointer({ keys: '[MouseLeft>]', target: screen.getByTestId('talk-button') })
+    expect(store.press).toHaveBeenCalledTimes(1)
   })
 })
 ```
 
+- `web/__tests__/helpers/makeState.ts` — `makeState()` (joined, online, mic ready, Alice and Bob on "ops"), `makeFloor()`, `makeTransmission()`; pass a patch to change what the test is about
+- `web/__tests__/helpers/mockStore.ts` — `createMockStore()`: every store method as a `vi.fn()`
+- `web/vitest.setup.ts` adds the jest-dom matchers, an in-memory `localStorage`, and the DOM methods jsdom lacks; after each test it unmounts, clears storage and resets the page address
+- Reach for `fireEvent` only where `user-event` has no way to say it (a key repeat, the window losing focus), and say why in a comment
+
+## Store Test Pattern (web client)
+
+`OngeaStore` is tested against a fake `WebSocket` (`vi.stubGlobal`) that records what was sent and lets the spec play the server, with `AudioEngine` and `Dictation` mocked and fake timers for the hang time, notices and reconnects:
+
+```typescript
+const { store, socket } = await joinChannel()
+store.press()
+socket.receive({ type: 'floor_denied', holder: BOB })
+
+expect(store.getSnapshot().notice).toBe('Bob is talking')
+vi.advanceTimersByTime(3_000)
+expect(store.getSnapshot().notice).toBeNull()
+```
+
+Reference spec: `web/__tests__/store/OngeaStore.spec.ts`.
+
+`AudioEngine` has no Vitest spec: it is Web Audio and the microphone from end to end, which jsdom does not have. The Chromium E2E spec covers it with a simulated microphone.
+
 ## E2E Tests (Playwright)
 
 - E2E spec files live in `e2e/`
-- Playwright reuses a server that is already running (`npm run dev`), or starts one with `npm start` and stops it afterwards — see `playwright.config.ts`
-- Set `E2E_SERVER_URL` to point the specs at a different server
-- Specs that only call the server use the `request` fixture and need no browser
-- Browser specs (with the web client) prefer `data-testid` attributes over generic selectors
+- Two projects in `playwright.config.ts`: `server` runs `server.spec.ts` with the `request` fixture and no browser; `chromium` runs every other spec against the web client
+- Playwright reuses whatever is already running (`npm run dev`), or starts the server (`npm start`) and the web client's dev server itself and stops them afterwards
+- Set `E2E_SERVER_URL` / `E2E_WEB_URL` to point the specs somewhere else
+- Chromium runs with a simulated microphone (`--use-fake-device-for-media-stream`) that is granted without a prompt, so a spec can hold the talk button and another page really receives audio
+- Open one browser context per person (`browser.newContext()`); each gets its own storage and socket
+- Browser specs find elements by `data-testid`, and read state from the `data-*` attributes (`data-mode`, `data-state`) instead of colours or class names
+- Use a fresh channel name per run (`e2e-${Date.now()}`): the server keeps its log in memory between specs
+- First time on a machine: `npx playwright install chromium`
 
 ```typescript
 import { expect, test } from '@playwright/test'
@@ -134,11 +173,20 @@ test('the health endpoint reports the server is up', async ({ request }) => {
 })
 ```
 
+```typescript
+test('an invite link fills in the channel', async ({ page }) => {
+  await page.goto('/#night-shift')
+  await expect(page.getByTestId('join-channel')).toHaveValue('night-shift')
+})
+```
+
+Reference spec for a conversation between several people: `e2e/two-browsers.spec.ts`.
+
 ## Rules
 
 - **Every new component requires a matching spec**, created in the same conversation. Run the spec and confirm it passes before reporting the task complete.
-- **Every new `lib/` function and every new hub behaviour requires a spec** too.
-- Cover at minimum for components: renders with required props, each conditional/variant branch, and every callback prop invoked with the correct argument on the user interaction that triggers it. Use `@testing-library/user-event` for interactions, not `fireEvent`.
+- **Every new `lib/` function, hook, store behaviour and hub behaviour requires a spec** too.
+- Cover at minimum for components: renders with required props, each conditional/variant branch, and every store method called with the correct argument on the user interaction that triggers it. Use `@testing-library/user-event` for interactions, not `fireEvent`.
 - Use `vi.fn()`, `vi.mock()`, `vi.mocked()` — never `jest.fn()` or `jest.mock()`
 - `vi.mock()` calls must be at the top of the file, before any imports of the module under test
 - Assert with `expect(...)`. Compare protocol values against the enums (`ErrorCode.BAD_MESSAGE`), not raw strings

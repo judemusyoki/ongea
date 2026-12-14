@@ -52,6 +52,9 @@ jobs:
       - name: Unit tests (Vitest)
         run: npm test
 
+      - name: Build the web client
+        run: npm run build
+
   e2e:
     name: Playwright
     runs-on: ubuntu-latest
@@ -70,11 +73,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The specs so far call the server directly and need no browser. When the
-      # web client adds browser specs, install chromium here:
-      #   npx playwright install --with-deps chromium
+      # The browser specs drive Chromium. The server specs need no browser.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
 
-      # Playwright starts the server itself (see `webServer` in playwright.config.ts).
+      # Playwright starts the server and the web client itself (see `webServer`
+      # in playwright.config.ts).
       - name: Run Playwright tests
         run: npm run test:e2e
 

@@ -5,25 +5,26 @@ Push-to-talk voice channels: join a channel, hold a button, and everyone else on
 ## Tech Stack
 
 - **Language**: TypeScript 6.0 (strict mode), ES modules, Node 22+
-- **Monorepo**: npm workspaces — `shared`, `server` (and `web`, once built)
+- **Monorepo**: npm workspaces — `shared`, `server`, `web`
 - **Server**: Node `http` + `ws` (WebSocket), run with `tsx`
 - **AI**: Anthropic SDK (`@anthropic-ai/sdk`) for catch-up summaries
-- **Web client** (planned): React 19 + Vite, hand-written CSS (no component library)
-- **Unit & component tests**: Vitest
-- **E2E tests**: Playwright
+- **Web client**: React 19 + Vite, hand-written CSS (no component library), one theme so far (the basic one)
+- **Unit & component tests**: Vitest (jsdom + `@testing-library/react` for the web client)
+- **E2E tests**: Playwright (server specs, and browser specs in Chromium)
 - **Lint / format**: ESLint 10 (flat config) + Prettier
-- **Git hooks**: husky pre-commit (format → test → lint → typecheck)
+- **Git hooks**: husky pre-commit (format → test → lint → typecheck → build)
 
 ## Commands
 
 ```bash
-npm run dev              # Server on :8080, restarts on change
-npm start                # Server, no watch
+npm run dev              # Server on :8080 and web client on :5173, both restart on change
+npm start                # Server only, no watch
+npm run build            # Production build of the web client (web/dist)
 npm run lint             # ESLint
 npm run format           # Prettier check
 npm run format:fix       # Prettier fix
-npm test                 # Vitest (run once)
-npm run test:watch       # Vitest watch mode
+npm test                 # Vitest, server then web (run once)
+npm run test:watch -w @ongea/web   # Vitest watch mode, one workspace at a time
 npm run test:e2e         # Playwright E2E tests
 npm run test:e2e:ui      # Playwright UI mode
 npm run test:e2e:debug   # Playwright debug mode
@@ -32,7 +33,7 @@ npm run typecheck        # tsc --noEmit for every workspace
 
 ## Path Alias
 
-`@/*` maps to `./src/*` inside each workspace (`server/src`, later `web/src`). The shared package is imported by name: `@ongea/shared/types` and `@ongea/shared/constants/<Name>`. Every local import uses one of these — never a relative path.
+`@/*` maps to `./src/*` inside each workspace (`server/src`, `web/src`). The shared package is imported by name: `@ongea/shared/types` and `@ongea/shared/constants/<Name>`. Every local import uses one of these — never a relative path.
 
 ```typescript
 // Node
@@ -74,7 +75,20 @@ server/src/
 ├── lib/                   # One small function per file
 └── types/                 # Option and state types, grouped by module
 server/__tests__/          # Vitest specs, mirroring server/src
-e2e/                       # Playwright specs
+web/src/
+├── main.tsx               # Entry point: mounts <App />
+├── App.tsx                # Join screen or channel screen, from the store's state
+├── components/            # JoinScreen, ChannelScreen, TalkButton, Log, CatchUp, InviteButton
+├── hooks/                 # useOngea (the store's state), useSecondsLeft
+├── store/                 # OngeaStore (socket + state machine) and the `store` singleton
+├── audio/                 # AudioEngine (mic capture, playback, tones), Dictation (speech-to-text)
+├── constants/             # UI enums (TalkPhase, TalkMode, Screen…) and limits, grouped by module
+├── lib/                   # One small function per file
+├── types/                 # State and browser-API types, grouped by module
+└── styles.css             # The whole stylesheet
+web/public/                # capture-worklet.js: the mic worklet, served as-is
+web/__tests__/             # Vitest specs, mirroring web/src, plus helpers/
+e2e/                       # Playwright specs: server.spec.ts (no browser), the rest in Chromium
 docs/                      # Architecture page and its rendered images
 ```
 
@@ -111,10 +125,12 @@ Each group gets a comment heading (`// Node`, `// Lib`, …) and a blank line be
 4. Third-party libraries
 5. Lib (`@/lib/...`)
 6. Server modules (`@/hub/...`, `@/ai/...`, `@/createApp`) — server only
-7. Hooks (`@/hooks/...`) — web only
-8. Components (`@/components/...`) — web only
-9. Types (`@ongea/shared/types`, then `@/types/...`)
-10. Constants (`@ongea/shared/constants/...`, then `@/constants/...`)
+7. Store (`@/store/...`), then Audio (`@/audio/...`) — web only
+8. Hooks (`@/hooks/...`) — web only
+9. Components (`@/components/...`) — web only
+10. Types (`@ongea/shared/types`, then `@/types/...`)
+11. Constants (`@ongea/shared/constants/...`, then `@/constants/...`)
+12. Styles (`@/styles.css`) — web only, in `main.tsx`
 
 ### Code Style (Prettier)
 
@@ -136,6 +152,7 @@ Each group gets a comment heading (`// Node`, `// Lib`, …) and a blank line be
 - Write functions as arrow-function constants with named exports.
 - Validate everything that arrives over the socket in `parseClientMessage` before the hub sees it.
 - Keep the hub free of transport code: it talks to clients only through the `Connection` type.
+- Keep socket and audio code out of components: they render the store's state and call its methods (`store.press()`, `store.leave()`).
 
 ### Don't
 
@@ -158,3 +175,6 @@ All optional. Copy `.env.example` to `.env` at the repo root.
 - `HISTORY_LIMIT` — Transmissions kept per channel (default `200`)
 - `ANTHROPIC_API_KEY` — Turns on AI catch-up summaries
 - `E2E_SERVER_URL` — Server the Playwright specs run against (default `http://localhost:8080`)
+- `E2E_WEB_URL` — Web client the Playwright specs run against (default `http://localhost:5173`)
+- `ONGEA_SERVER` — Server the Vite dev server proxies `/ws` and `/api` to (default `http://localhost:8080`)
+- `VITE_WS_URL` — Socket address baked into a deployed web build, for when the page and the server are on different hosts (e.g. `wss://ongea-server.onrender.com/ws`). Unset, the client uses `/ws` on its own host.

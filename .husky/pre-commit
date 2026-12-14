@@ -9,3 +9,6 @@ npm run lint
 
 # Types
 npm run typecheck
+
+# Build the web client
+npm run build

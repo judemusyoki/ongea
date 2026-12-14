@@ -276,27 +276,27 @@
     <article class="card">
       <div class="card-head"><h3>Protocol</h3><span class="pill built">Built</span></div>
       <p>Typed JSON control messages plus headerless binary audio. One definition for both sides.</p>
-      <span class="path">shared/src/index.ts</span>
+      <span class="path">shared/src/types/index.ts</span>
     </article>
     <article class="card">
       <div class="card-head"><h3>Gateway</h3><span class="pill built">Built</span></div>
       <p>WebSocket transport. Validates input, pings every 15 s, drops audio for listeners that fall behind.</p>
-      <span class="path">server/src/gateway.ts</span>
+      <span class="path">server/src/attachGateway.ts</span>
     </article>
     <article class="card">
       <div class="card-head"><h3>Hub</h3><span class="pill built">Built</span></div>
       <p>Channels, presence, floor control and the transmission log. In memory, with no socket code.</p>
-      <span class="path">server/src/hub.ts</span>
+      <span class="path">server/src/hub/Hub.ts</span>
     </article>
     <article class="card">
       <div class="card-head"><h3>Summarizer</h3><span class="pill built">Built</span></div>
       <p>Streams a catch-up briefing from Claude over the transcribed log. Not yet run against the live API.</p>
-      <span class="path">server/src/ai/summarizer.ts</span>
+      <span class="path">server/src/ai/ClaudeSummarizer.ts</span>
     </article>
     <article class="card">
       <div class="card-head"><h3>Transcriber</h3><span class="pill planned">Planned</span></div>
       <p>Slot for hosted speech-to-text. Receives one whole clip per transmission, so no streaming is needed.</p>
-      <span class="path">server/src/ai/transcriber.ts</span>
+      <span class="path">server/src/types/ai.ts</span>
     </article>
   </div>
 </section>

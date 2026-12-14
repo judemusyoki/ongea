@@ -10,8 +10,8 @@ paths:
 ## Current State
 
 - **Server unit & integration tests**: Vitest — 23 spec files, 101 passing tests, in `server/__tests__/`
-- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 46 spec files, 343 passing tests, in `web/__tests__/`
-- **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 4 in Chromium against the web client
+- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 52 spec files, 387 passing tests, in `web/__tests__/`
+- **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 8 in Chromium against the web client
 - **Test runner**: Vitest (NOT Jest, NOT `node:test` — do not use `jest.fn()`, `node:assert`, etc.)
 - **Commands**: `npm test` (both workspaces), `npm run test:watch -w @ongea/web` (or `-w @ongea/server`), `npm run test:e2e`
 
@@ -158,6 +158,8 @@ describe('TalkButton', () => {
 - `web/__tests__/helpers/mockStore.ts` — `createMockStore()`: every store method as a `vi.fn()`
 - `web/__tests__/helpers/fakeContext.ts` — `createFakeContext()`: a canvas 2D context whose drawing calls are spies, with the colour of every stroke and fill recorded. The drawing functions (`drawNet`, `drawReach`) and `Mesh` are tested against it
 - `web/vitest.setup.ts` adds the jest-dom matchers, an in-memory `localStorage`, and what jsdom lacks: a few DOM methods, a canvas that hands back no context, and a `matchMedia` that answers as a laptop does (a mouse, no wish for less motion). After each test it unmounts, clears storage, and resets the page address and theme
+- A dialog in the setup opens and closes by its `open` attribute only, and `ResizeObserver` never fires: a spec about Escape sends the dialog's `close` event, and a spec about resizing stubs its own observer
+- A component whose markup depends on measured layout (`People` and how many fit its row) mocks the hook that measures (`usePlaces`), and the hook has its own spec
 - A spec about a touch screen or reduced motion spies on `window.matchMedia`; a spec about layout (scrolling, sizes) spies on the getter jsdom leaves at zero (`scrollHeight`, `offsetTop`, `clientWidth`)
 - Reach for `fireEvent` only where `user-event` has no way to say it (a key repeat, the window losing focus, scrolling an element, resizing the window), and say why in a comment
 
@@ -209,6 +211,8 @@ test('an invite link fills in the channel', async ({ page }) => {
 ```
 
 Reference spec for a conversation between several people: `e2e/two-browsers.spec.ts`.
+
+When a spec needs many people and only one of them has to be a browser, the rest are mock listeners: `joinMockListener(server, channel, name)` in `e2e/helpers/` opens a bare socket that joins, and can hold the floor with `startTalking()` / `stopTalking()`. Make them `leave()` in `test.afterEach`. Reference spec: `e2e/crowd.spec.ts`. The same helper drives `npm run crowd`.
 
 ## Rules
 

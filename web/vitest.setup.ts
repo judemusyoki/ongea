@@ -43,6 +43,25 @@ Element.prototype.releasePointerCapture = vi.fn()
 // Nor is there a canvas to draw on: asking for one gets nothing, quietly. The specs that draw hand over a fake.
 HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement['getContext']
 
+// A dialog in jsdom cannot be opened or closed. These do the part the app relies on: the `open`
+// attribute, and the `close` event that tells it the dialog went away.
+HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+  this.open = true
+}
+HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+  if (!this.open) return
+  this.open = false
+  this.dispatchEvent(new Event('close'))
+}
+
+// Nothing is ever resized in jsdom, so this observer never has anything to say. A spec about
+// resizing stubs its own.
+globalThis.ResizeObserver = class {
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
+}
+
 // jsdom has no media queries either. This one answers as a laptop does: a mouse, and no wish for
 // less motion. A spec about anything else spies on `window.matchMedia`.
 Object.defineProperty(window, 'matchMedia', {

@@ -30,6 +30,7 @@ npm run test:watch -w @ongea/web   # Vitest watch mode, one workspace at a time
 npm run test:e2e         # Playwright E2E tests
 npm run test:e2e:ui      # Playwright UI mode
 npm run test:e2e:debug   # Playwright debug mode
+npm run crowd -- ops 10  # 10 mock listeners join channel "ops" and take turns talking (needs the server running)
 npm run typecheck        # tsc --noEmit for every workspace
 ```
 
@@ -80,8 +81,8 @@ server/__tests__/          # Vitest specs, mirroring server/src
 web/src/
 ├── main.tsx               # Entry point: mounts <App />
 ├── App.tsx                # Join screen or channel screen, from the store's state
-├── components/            # JoinScreen, ChannelScreen, People, TalkButton, Log, AwayMarker, Brief, Words, LanguageMenu, InviteButton, ThemeSwitch, Mesh
-├── hooks/                 # useOngea (the store's state), useSecondsLeft, useWash (where a button's hover ink starts)
+├── components/            # JoinScreen, ChannelScreen, People, Roster, Bars, TalkButton, Log, AwayMarker, Brief, Words, LanguageMenu, InviteButton, ThemeSwitch, Mesh
+├── hooks/                 # useOngea (the store's state), useSecondsLeft, useWash (where a button's hover ink starts), usePlaces (how many people the crowded row fits)
 ├── store/                 # OngeaStore (socket + state machine) and the `store` singleton
 ├── audio/                 # AudioEngine (mic capture, playback, tones), Dictation (speech-to-text)
 ├── constants/             # UI enums (TalkPhase, TalkMode, Screen, Theme…) and limits, grouped by module
@@ -90,7 +91,7 @@ web/src/
 └── styles.css             # The whole stylesheet: one block of variables per theme
 web/public/                # capture-worklet.js: the mic worklet, served as-is
 web/__tests__/             # Vitest specs, mirroring web/src, plus helpers/
-e2e/                       # Playwright specs: server.spec.ts (no browser), the rest in Chromium
+e2e/                       # Playwright specs: server.spec.ts (no browser), the rest in Chromium; helpers/; crowd.ts (the `npm run crowd` script)
 docs/                      # Architecture page and its rendered images
 ```
 

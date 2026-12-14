@@ -17,6 +17,7 @@ import type { State } from '@/types/state'
 
 // Constants
 import { ErrorCode } from '@ongea/shared/constants/ErrorCode'
+import type { Language } from '@ongea/shared/constants/Language'
 import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
 import { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
 import { ConnectionStatus } from '@/constants/ConnectionStatus'
@@ -25,6 +26,7 @@ import {
   BROWSER_TRANSCRIPT_WAIT_MS,
   CHANNEL_PATTERN,
   HANG_MS,
+  LANGUAGE_PREFERENCE,
   MAX_PENDING_FRAMES,
   NAME_MAX_CHARS,
   NOTICE_MS,
@@ -141,6 +143,14 @@ export class OngeaStore {
     this.send(missed ? { type: 'catch_up', since: missed.since } : { type: 'catch_up' })
   }
 
+  /** Picks the language transcripts and briefs are shown in. Null goes back to showing them as spoken. */
+  setLanguage(language: Language | null): void {
+    if (language === this.state.language) return
+    savePreference(LANGUAGE_PREFERENCE, language ?? '')
+    this.set({ language, translations: {} })
+    this.send({ type: 'set_language', language })
+  }
+
   /** "I've seen these": clears the missed count. */
   markSeen(): void {
     const latest = this.state.log.at(-1)
@@ -187,8 +197,13 @@ export class OngeaStore {
           userId: message.userId,
           maxTalkMs: message.maxTalkMs,
           summariesEnabled: message.summaries,
+          translationsEnabled: message.translations,
           clientTranscribes: message.transcription === TranscriptionSource.CLIENT,
         })
+        // Before joining, so the log that comes back is translated without a second request.
+        if (message.translations && this.state.language) {
+          this.send({ type: 'set_language', language: this.state.language })
+        }
         if (this.wanted) this.send({ type: 'join', ...this.wanted })
         return
 
@@ -254,12 +269,24 @@ export class OngeaStore {
         this.onReleased(message)
         return
 
-      case 'transcript':
+      case 'transcript': {
+        // A translation of the words this replaces would be wrong; the new one follows.
+        const { [message.transmissionId]: stale, ...translations } = this.state.translations
         this.set({
           log: this.state.log.map((t) =>
             t.id === message.transmissionId ? { ...t, transcript: message.text } : t,
           ),
           transcribing: this.state.transcribing.filter((id) => id !== message.transmissionId),
+          translations: stale === undefined ? this.state.translations : translations,
+        })
+        return
+      }
+
+      case 'translation':
+        // One for a language I have since switched away from is no use.
+        if (message.language !== this.state.language) return
+        this.set({
+          translations: { ...this.state.translations, [message.transmissionId]: message.text },
         })
         return
 

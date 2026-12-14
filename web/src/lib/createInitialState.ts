@@ -1,3 +1,6 @@
+// Lib
+import { getSavedLanguage } from '@/lib/getSavedLanguage'
+
 // Types
 import type { State } from '@/types/state'
 
@@ -8,7 +11,7 @@ import { DEFAULT_MAX_TALK_MS } from '@/constants/store'
 import { SummaryStatus } from '@/constants/SummaryStatus'
 import { TalkPhase } from '@/constants/TalkPhase'
 
-/** The state before joining anything: the join screen, nothing connected. */
+/** The state before joining anything: the join screen, nothing connected, the reading language as last chosen. */
 export const createInitialState = (): State => {
   return {
     screen: Screen.JOIN,
@@ -18,6 +21,9 @@ export const createInitialState = (): State => {
     channel: '',
     maxTalkMs: DEFAULT_MAX_TALK_MS,
     summariesEnabled: false,
+    translationsEnabled: false,
+    language: getSavedLanguage(),
+    translations: {},
     clientTranscribes: false,
     canDictate: false,
     micReady: false,

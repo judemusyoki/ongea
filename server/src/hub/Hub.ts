@@ -12,6 +12,8 @@ import type { ActiveTransmission, Channel, Connection, HubOptions, Session } fro
 // Constants
 import { AUDIO } from '@ongea/shared/constants/Audio'
 import { ErrorCode } from '@ongea/shared/constants/ErrorCode'
+import type { Language } from '@ongea/shared/constants/Language'
+import { LANGUAGE_NAMES } from '@ongea/shared/constants/LanguageNames'
 import { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
 import { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
 import {
@@ -40,7 +42,13 @@ export class Hub {
   }
 
   connect(conn: Connection): void {
-    this.sessions.set(conn.id, { conn, member: null, channel: null, summary: null })
+    this.sessions.set(conn.id, {
+      conn,
+      member: null,
+      channel: null,
+      summary: null,
+      language: null,
+    })
     conn.send({
       type: 'welcome',
       userId: conn.id,
@@ -50,6 +58,7 @@ export class Hub {
         ? TranscriptionSource.SERVER
         : TranscriptionSource.CLIENT,
       summaries: Boolean(this.options.summarizer),
+      translations: Boolean(this.options.translator),
     })
   }
 
@@ -80,6 +89,8 @@ export class Hub {
       case 'catch_up':
         void this.catchUp(session, message.since ?? 0)
         return
+      case 'set_language':
+        return this.setLanguage(session, message.language)
     }
   }
 
@@ -133,7 +144,13 @@ export class Hub {
 
     let channel = this.channels.get(channelName)
     if (!channel) {
-      channel = { name: channelName, sessions: new Set(), floor: null, history: [] }
+      channel = {
+        name: channelName,
+        sessions: new Set(),
+        floor: null,
+        history: [],
+        translations: new Map(),
+      }
       this.channels.set(channelName, channel)
     }
     session.member = { id: session.conn.id, name }
@@ -151,6 +168,7 @@ export class Hub {
       history: channel.history.slice(-HISTORY_ON_JOIN),
     })
     this.broadcast(channel, { type: 'presence', members: this.members(channel) }, session)
+    this.translateHistory(session, channel)
     this.log('join', { channel: channelName, name, members: channel.sessions.size })
   }
 
@@ -244,7 +262,10 @@ export class Hub {
       transcript: null,
     }
     channel.history.push(record)
-    if (channel.history.length > this.options.historyLimit) channel.history.shift()
+    if (channel.history.length > this.options.historyLimit) {
+      const dropped = channel.history.shift()
+      if (dropped) channel.translations.delete(dropped.id)
+    }
     this.log('transmission', {
       channel: channel.name,
       speaker: record.speaker.name,
@@ -297,6 +318,83 @@ export class Hub {
       startedAt: record.startedAt,
       text,
     })
+    // The original goes out first and at once; each translation follows when it is ready.
+    const languages = new Set<Language>()
+    for (const session of channel.sessions) if (session.language) languages.add(session.language)
+    for (const language of languages) {
+      void this.translation(channel, record, language).then((translated) => {
+        if (!translated) return
+        for (const session of channel.sessions) {
+          if (session.language === language) {
+            this.sendTranslation(session, record, language, translated)
+          }
+        }
+      })
+    }
+  }
+
+  private setLanguage(session: Session, language: Language | null): void {
+    if (!this.options.translator) return
+    session.language = language
+    if (session.channel) this.translateHistory(session, session.channel)
+  }
+
+  /** Translates the part of the log this listener was sent on joining. Newest first, so the end of the log they are looking at changes first. */
+  private translateHistory(session: Session, channel: Channel): void {
+    const language = session.language
+    if (!language) return
+    for (const record of channel.history.slice(-HISTORY_ON_JOIN).reverse()) {
+      void this.translation(channel, record, language).then((translated) => {
+        // They may have left, or picked another language, while the model was working.
+        if (translated && session.channel === channel && session.language === language) {
+          this.sendTranslation(session, record, language, translated)
+        }
+      })
+    }
+  }
+
+  /** One model call per transmission per language, however many listeners read that language. Null if there is nothing to show. */
+  private translation(
+    channel: Channel,
+    record: Transmission,
+    language: Language,
+  ): Promise<string | null> {
+    const translator = this.options.translator
+    if (!translator || record.transcript === null) return Promise.resolve(null)
+    let byLanguage = channel.translations.get(record.id)
+    if (!byLanguage) {
+      byLanguage = new Map()
+      channel.translations.set(record.id, byLanguage)
+    }
+    let pending = byLanguage.get(language)
+    if (!pending) {
+      const made = byLanguage
+      pending = translator.translate(record.transcript, language).then(
+        (text) => text.trim() || null,
+        (error: unknown) => {
+          // Forgotten, so the next listener who needs it tries again. The original transcript is still on screen.
+          made.delete(language)
+          this.log('translate_failed', {
+            channel: channel.name,
+            transmissionId: record.id,
+            language,
+            error: String(error),
+          })
+          return null
+        },
+      )
+      byLanguage.set(language, pending)
+    }
+    return pending
+  }
+
+  private sendTranslation(
+    session: Session,
+    record: Transmission,
+    language: Language,
+    text: string,
+  ): void {
+    session.conn.send({ type: 'translation', transmissionId: record.id, language, text })
   }
 
   private async catchUp(session: Session, since: number): Promise<void> {
@@ -338,7 +436,12 @@ export class Hub {
     session.summary = abort
     try {
       await summarizer.summarize(
-        { channel: channel.name, listener: member.name, transmissions },
+        {
+          channel: channel.name,
+          listener: member.name,
+          transmissions,
+          language: session.language ? LANGUAGE_NAMES[session.language] : undefined,
+        },
         (text) => conn.send({ type: 'summary_delta', text }),
         abort.signal,
       )

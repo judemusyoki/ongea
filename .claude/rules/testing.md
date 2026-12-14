@@ -9,8 +9,8 @@ paths:
 
 ## Current State
 
-- **Server unit & integration tests**: Vitest — 18 spec files, 73 passing tests, in `server/__tests__/`
-- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 25 spec files, 172 passing tests, in `web/__tests__/`
+- **Server unit & integration tests**: Vitest — 23 spec files, 101 passing tests, in `server/__tests__/`
+- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 29 spec files, 202 passing tests, in `web/__tests__/`
 - **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 3 in Chromium against the web client
 - **Test runner**: Vitest (NOT Jest, NOT `node:test` — do not use `jest.fn()`, `node:assert`, etc.)
 - **Commands**: `npm test` (both workspaces), `npm run test:watch -w @ongea/web` (or `-w @ongea/server`), `npm run test:e2e`
@@ -70,7 +70,7 @@ test('disconnecting while talking frees the floor', () => {
 })
 ```
 
-Model providers are replaced by an object literal typed as `Summarizer` or `Transcriber` — never by a network mock.
+Model providers are replaced by an object literal typed as `Summarizer`, `Translator` or `Transcriber` — never by a network mock.
 
 ## Provider Client Test Pattern
 
@@ -93,6 +93,8 @@ test('a refused request is an error that names the status', async () => {
 
 Cover for each client: what it sends (path, key header, the clip as WAV, the language hint present and absent), the transcript it returns, an empty transcript for a clip with no speech, and a refusal. `fakeProvider(null)` never answers, for the timeout case. Helper: `server/__tests__/helpers/fakeProvider.ts`.
 
+`ClaudeTranslator` is tested the same way: its spec hands it a real Anthropic SDK client whose `baseURL` is the stand-in (`new Anthropic({ apiKey: 'test-key', baseURL: claude.baseUrl, maxRetries: 0 })`) and answers with a Messages API reply cut down to what the translator reads.
+
 ## Integration Test Pattern
 
 Integration specs run the real layers together — real HTTP server, real WebSocket gateway, real hub — on a random port, and fake nothing. They live in `__tests__/integration/` and complement the unit specs, never replace them.
@@ -114,7 +116,7 @@ afterAll(() => app.close())
 
 Reference spec: `server/__tests__/integration/createApp.spec.ts`. The specs share `SocketClient` (`server/__tests__/helpers/SocketClient.ts`), a real WebSocket client with `next('message_type')` and `nextAudio()`.
 
-An outside service is the one thing an integration spec stands in for: `serverTranscription.spec.ts` points a real `DeepgramTranscriber` at `fakeProvider`.
+An outside service is the one thing an integration spec stands in for: `serverTranscription.spec.ts` points a real `DeepgramTranscriber` at `fakeProvider`, and `translation.spec.ts` gives the app a stand-in `Translator`. `SocketClient.has('message_type')` says, without waiting, whether a message has arrived: use it to check that something was not sent, after awaiting a later message.
 
 ## Component Test Pattern (web client)
 

@@ -8,6 +8,7 @@ export const createMockStore = () => ({
   release: vi.fn(),
   catchUp: vi.fn(),
   markSeen: vi.fn(),
+  setLanguage: vi.fn(),
   subscribe: vi.fn(() => () => {}),
   getSnapshot: vi.fn(),
   audio: { readLevel: vi.fn(() => 0) },

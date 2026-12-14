@@ -57,4 +57,20 @@ describe('buildSummaryPrompt', () => {
 
     expect(prompt.endsWith('[09:05:07] Alice: ')).toBe(true)
   })
+
+  test('asks for a language only when the listener chose one', () => {
+    const base = { channel: 'ops', listener: 'Carol', transmissions: [] }
+    const now = Date.UTC(2026, 0, 1, 9, 6, 0)
+
+    const inDanish = buildSummaryPrompt({ ...base, language: 'Danish' }, now)
+    expect(inDanish).toMatch(/^Write in: Danish$/m)
+    expect(inDanish.split('\n').slice(0, 4)).toEqual([
+      'Channel: ops',
+      'Listener: Carol',
+      'Time now: 09:06:00 UTC',
+      'Write in: Danish',
+    ])
+
+    expect(buildSummaryPrompt(base, now)).not.toMatch(/Write in/)
+  })
 })

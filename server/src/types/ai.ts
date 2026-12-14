@@ -2,6 +2,7 @@
 import type { Transmission } from '@ongea/shared/types'
 
 // Constants
+import type { Language } from '@ongea/shared/constants/Language'
 import type { SpeechProvider } from '@/constants/SpeechProvider'
 
 export type SummaryRequest = {
@@ -10,6 +11,8 @@ export type SummaryRequest = {
   listener: string
   /** Transcribed transmissions, oldest first. */
   transmissions: Transmission[]
+  /** The language the listener reads, by name. Left out, the brief follows the language of the transmissions. */
+  language?: string
 }
 
 export type Summarizer = {
@@ -19,6 +22,11 @@ export type Summarizer = {
     onDelta: (text: string) => void,
     signal: AbortSignal,
   ): Promise<void>
+}
+
+export type Translator = {
+  /** One transcript in, the same words in `language` out. */
+  translate(text: string, language: Language): Promise<string>
 }
 
 /**

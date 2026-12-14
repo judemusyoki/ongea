@@ -1,3 +1,6 @@
+// Lib
+import { isLanguage } from '@/lib/isLanguage'
+
 // Types
 import type { ClientMessage } from '@ongea/shared/types'
 
@@ -28,6 +31,11 @@ export const parseClientMessage = (text: string): ClientMessage | null => {
       if (m.since === undefined) return { type: 'catch_up' }
       return typeof m.since === 'number' && Number.isFinite(m.since)
         ? { type: 'catch_up', since: m.since }
+        : null
+    case 'set_language':
+      // Only codes from the shared list get through, so this value is safe to turn into a prompt.
+      return m.language === null || isLanguage(m.language)
+        ? { type: 'set_language', language: m.language }
         : null
     default:
       return null

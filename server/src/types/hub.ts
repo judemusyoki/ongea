@@ -1,6 +1,9 @@
 // Types
 import type { Member, ServerMessage, Transmission } from '@ongea/shared/types'
-import type { Summarizer, Transcriber } from '@/types/ai'
+import type { Summarizer, Transcriber, Translator } from '@/types/ai'
+
+// Constants
+import type { Language } from '@ongea/shared/constants/Language'
 
 /** Writes one structured log line. */
 export type LogEvent = (event: string, data?: Record<string, unknown>) => void
@@ -19,6 +22,7 @@ export type HubOptions = {
   historyLimit: number
   transcriber?: Transcriber
   summarizer?: Summarizer
+  translator?: Translator
   log?: LogEvent
 }
 
@@ -27,6 +31,8 @@ export type Session = {
   member: Member | null
   channel: Channel | null
   summary: AbortController | null
+  /** The language this listener reads transcripts and briefs in; null for "as spoken". */
+  language: Language | null
 }
 
 export type ActiveTransmission = {
@@ -44,4 +50,6 @@ export type Channel = {
   sessions: Set<Session>
   floor: ActiveTransmission | null
   history: Transmission[]
+  /** Translations made so far, by transmission id then language. A failed one resolves to null and is forgotten. */
+  translations: Map<string, Map<Language, Promise<string | null>>>
 }

@@ -13,15 +13,18 @@ paths:
 
 ## Server Utilities
 
-| File                    | Purpose                                                     |
-| ----------------------- | ----------------------------------------------------------- |
-| `parseClientMessage.ts` | Validates a text frame; returns a `ClientMessage` or `null` |
-| `toBuffer.ts`           | Flattens a `ws` frame into one `Buffer`                     |
-| `sendJson.ts`           | Ends an HTTP response with a JSON body                      |
-| `intFromEnv.ts`         | Reads a positive whole number from the environment          |
-| `logEvent.ts`           | Writes one JSON log line to stdout                          |
-| `formatTime.ts`         | `HH:MM:SS` in UTC for an epoch timestamp                    |
-| `buildSummaryPrompt.ts` | Builds the user message sent to the summariser              |
+| File                        | Purpose                                                     |
+| --------------------------- | ----------------------------------------------------------- |
+| `parseClientMessage.ts`     | Validates a text frame; returns a `ClientMessage` or `null` |
+| `toBuffer.ts`               | Flattens a `ws` frame into one `Buffer`                     |
+| `sendJson.ts`               | Ends an HTTP response with a JSON body                      |
+| `intFromEnv.ts`             | Reads a positive whole number from the environment          |
+| `logEvent.ts`               | Writes one JSON log line to stdout                          |
+| `formatTime.ts`             | `HH:MM:SS` in UTC for an epoch timestamp                    |
+| `buildSummaryPrompt.ts`     | Builds the user message sent to the summariser              |
+| `buildTranslationPrompt.ts` | Builds the system prompt that asks for one language         |
+| `isLanguage.ts`             | True for a code on the shared language list                 |
+| `createLimiter.ts`          | Runs tasks with at most N going at once                     |
 
 ## Rules
 
@@ -32,6 +35,7 @@ paths:
 - Keep them pure where possible: no hidden state, no reading the environment except in a function whose job that is (`intFromEnv`)
 - Client-side utilities that access `window`/`localStorage` must check `typeof window !== 'undefined'`
 - Every `lib/` function gets a spec in `__tests__/lib/`
+- `shared/` has no `lib/`. A one-line check both sides need (`isLanguage`) is kept in each workspace's `lib/`, with a spec on each side
 
 ## Patterns
 

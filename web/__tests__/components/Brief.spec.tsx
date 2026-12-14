@@ -24,8 +24,30 @@ describe('Brief', () => {
     show({ status: SummaryStatus.STREAMING, text: 'Gate two' })
     expect(screen.getByTestId('brief-text')).toHaveTextContent('Gate two')
     expect(screen.getByTestId('brief-text')).toHaveAttribute('data-streaming', 'true')
-    expect(screen.getByTestId('brief-text')).toHaveAttribute('aria-live', 'polite')
     expect(screen.queryByTestId('brief-wait')).not.toBeInTheDocument()
+  })
+
+  test('keeps the brief from screen readers while it arrives, then has it read once, whole', () => {
+    const summary = { status: SummaryStatus.STREAMING, text: 'Gate two', count: 0, error: null }
+    const { rerender } = render(
+      <ol>
+        <Brief summary={summary} />
+      </ol>,
+    )
+    expect(screen.getByTestId('brief')).toHaveAttribute('aria-live', 'polite')
+    const arriving = screen.getByTestId('brief-text')
+    expect(arriving).toHaveAttribute('aria-hidden', 'true')
+
+    rerender(
+      <ol>
+        <Brief summary={{ ...summary, status: SummaryStatus.DONE, text: 'Gate two is clear.' }} />
+      </ol>,
+    )
+    const whole = screen.getByTestId('brief-text')
+    expect(whole).not.toHaveAttribute('aria-hidden')
+    // A new element in the live region, which is what gets it read out.
+    expect(whole).not.toBe(arriving)
+    expect(screen.getByTestId('brief')).toContainElement(whole)
   })
 
   test('keeps the finished brief', () => {

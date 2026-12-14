@@ -74,6 +74,30 @@ describe('App', () => {
     expect(screen.getByTestId('leave-button').style.getPropertyValue('--wash-y')).toBe('3px')
   })
 
+  test('tells a screen reader which channel I arrived on, and nothing before that', () => {
+    mocks.useOngea.mockReturnValue(createInitialState())
+    const { rerender } = render(<App />)
+    const arrival = screen.getByTestId('arrival')
+    expect(arrival).toHaveAttribute('aria-live', 'polite')
+    expect(arrival).toBeEmptyDOMElement()
+
+    mocks.useOngea.mockReturnValue(makeState({ channel: 'ops' }))
+    rerender(<App />)
+    // The same element as before joining: only a region already on the page is read out.
+    expect(screen.getByTestId('arrival')).toBe(arrival)
+    expect(arrival).toHaveTextContent('On channel ops.')
+  })
+
+  test('tells a screen reader what was said while I was away', () => {
+    mocks.useOngea.mockReturnValue(
+      makeState({ missed: { since: 1_700_000_000_000, count: 3 }, summariesEnabled: true }),
+    )
+    render(<App />)
+    expect(screen.getByTestId('arrival')).toHaveTextContent(
+      'On channel ops. 3 transmissions while you were away. The Catch me up button is in the conversation.',
+    )
+  })
+
   test('shows the channel screen once joined', () => {
     mocks.useOngea.mockReturnValue(makeState({ channel: 'ops' }))
     render(<App />)

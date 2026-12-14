@@ -3,6 +3,7 @@ import type { FC } from 'react'
 
 // Lib
 import { getChannelStatus } from '@/lib/getChannelStatus'
+import { getSpokenNotice } from '@/lib/getSpokenNotice'
 import { getTalkMode } from '@/lib/getTalkMode'
 
 // Store
@@ -62,8 +63,14 @@ const ChannelScreen: FC<ChannelScreenProps> = ({ state }) => {
         >
           <People state={state} />
 
-          <div className='status' role='status'>
-            <h1 className='headline' data-testid='status-headline'>
+          <div className='status'>
+            {/* Read out whenever it changes. Only this line, which is short: it is heard over whoever is talking. */}
+            <h1
+              className='headline'
+              aria-live='polite'
+              aria-atomic='true'
+              data-testid='status-headline'
+            >
               {headline}
             </h1>
             <p
@@ -74,6 +81,9 @@ const ChannelScreen: FC<ChannelScreenProps> = ({ state }) => {
               {detail}
             </p>
           </div>
+          <p className='sr-only' role='status' data-testid='spoken-notice'>
+            {getSpokenNotice(state)}
+          </p>
 
           <TalkButton state={state} />
 

@@ -16,12 +16,16 @@ const Brief: FC<BriefProps> = ({ summary }) => {
   const streaming = summary.status === SummaryStatus.STREAMING
 
   return (
-    <li className='brief' data-testid='brief'>
+    // What is added in here is read out: the wait, then the finished brief.
+    <li className='brief' aria-live='polite' data-testid='brief'>
       <span className='brief-label'>Brief for you</span>
       {summary.text && (
         <p
+          // While it arrives a few words at a time it is kept from screen readers, which would read
+          // every piece. Whole, it becomes a new element, so it is read once from the top.
+          key={streaming ? 'arriving' : 'whole'}
           className='brief-text'
-          aria-live='polite'
+          aria-hidden={streaming ? 'true' : undefined}
           data-streaming={streaming ? 'true' : undefined}
           data-testid='brief-text'
         >

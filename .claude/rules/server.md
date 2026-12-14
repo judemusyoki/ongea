@@ -48,7 +48,9 @@ export const createApp = (options: AppOptions): App => {
 - The hub never imports `ws` or `http`. It reaches clients only through the `Connection` type, which is what lets the specs drive it with a fake connection
 - The gateway never decides anything about channels or the floor. It validates, then calls the hub
 - Model providers sit behind a type in `@/types/ai` (`Summarizer`, `Transcriber`), so the hub can be tested with a stand-in and a provider can be swapped without touching it
-- Nothing reads `process.env` except `index.ts` (through `intFromEnv`). Modules take their configuration as options
+- Nothing reads `process.env` except `index.ts` (through `intFromEnv`, or by handing it to `chooseSpeech`). Modules take their configuration as options
+- A provider client (`GroqTranscriber`, `DeepgramTranscriber`, `GeminiTranscriber`) is a class that takes its key, an optional `baseUrl` and `timeoutMs` as options, calls the provider with `fetch` under a timeout, and throws `toProviderError(...)` on a refusal. The key goes in a header, never the address
+- A provider is checked once at startup (`startSpeech`, `ClaudeSummarizer.create`). One that fails is left out and logged, so clients are told the truth about what is available
 
 ## Protocol Messages
 
@@ -60,7 +62,7 @@ export const createApp = (options: AppOptions): App => {
 ## Logging
 
 - One JSON line per event through the `log` option (`logEvent` in production): `this.log('join', { channel, name })`
-- Event names are lowercase snake_case nouns or past-tense verbs: `join`, `leave`, `transmission`, `summary_failed`
+- Event names are lowercase snake_case nouns or past-tense verbs: `join`, `leave`, `transmission`, `summary_failed`, `transcriber_unavailable`
 - Never log transcript text, audio, or credentials
 
 ## Error Handling

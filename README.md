@@ -17,7 +17,12 @@ npm run dev        # server on :8080, web app on http://localhost:5173
 
 Open http://localhost:5173 in two browser windows, join the same channel under two names, and hold the button (or the space bar) in one. Use headphones if both windows are on one machine. The browser asks for the microphone when you join; without it you can still listen.
 
-AI briefs need an Anthropic API key. Copy `.env.example` to `.env`, set `ANTHROPIC_API_KEY`, and restart. Without a key everything else works and the panel says summaries are off.
+Two optional keys go in `.env` (copy `.env.example`), followed by a restart:
+
+- `ANTHROPIC_API_KEY` turns on AI briefs. Without it the panel says summaries are off.
+- `GEMINI_API_KEY` (or `GROQ_API_KEY`, or `DEEPGRAM_API_KEY`) moves speech-to-text to the server, so every device gets a transcript. Without any of them, each speaker's browser transcribes its own speech, which works in desktop Chrome, Edge and Safari only.
+
+Talking and listening work with neither. The startup log line says which of the two are on.
 
 The other settings are optional too:
 
@@ -27,21 +32,26 @@ The other settings are optional too:
 | `MAX_TALK_MS`       | `30000` | Longest single transmission before the server takes the floor back |
 | `HISTORY_LIMIT`     | `200`   | Transmissions kept per channel                                     |
 | `ANTHROPIC_API_KEY` | unset   | Turns on AI briefs (`ant auth login` works too)                    |
+| `GEMINI_API_KEY`    | unset   | Speech-to-text on the server through Gemini Transcribe             |
+| `GROQ_API_KEY`      | unset   | The same through Groq's Whisper. Wins if several keys are set      |
+| `DEEPGRAM_API_KEY`  | unset   | The same through Deepgram. Second choice if several keys are set   |
+
+Each speech-to-text provider also takes an optional language hint (`GEMINI_LANGUAGE`, `GROQ_LANGUAGE`, `DEEPGRAM_LANGUAGE`); `.env.example` says what each accepts.
 
 ## What is built and what is designed
 
-| Part                                               | Status                               |
-| -------------------------------------------------- | ------------------------------------ |
-| Channels, presence, floor control, audio relay     | Built, tested                        |
-| Web client: talk button, playback, log, reconnect  | Built, tested in Chromium            |
-| Transcripts from the speaker's browser             | Built                                |
-| AI catch-up brief (Claude, streamed)               | Built; see [Known gaps](#known-gaps) |
-| Hosted speech-to-text on the server                | Interface only                       |
-| Multi-node operation, SFU media, persistence, auth | Designed below, not built            |
+| Part                                                                       | Status                                                |
+| -------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Channels, presence, floor control, audio relay                             | Built, tested                                         |
+| Web client: talk button, playback, log, reconnect                          | Built, tested in Chromium                             |
+| Speech-to-text on the server (Gemini Transcribe, Groq Whisper or Deepgram) | Built; see [Known gaps](#known-gaps)                  |
+| Transcripts from the speaker's browser                                     | Built, the fallback when no speech-to-text key is set |
+| AI catch-up brief (Claude, streamed)                                       | Built; see [Known gaps](#known-gaps)                  |
+| Multi-node operation, SFU media, persistence, auth                         | Designed below, not built                             |
 
 ## Architecture
 
-![Ongea system diagram: browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API](docs/architecture-system.png)
+![Ongea system diagram: browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control; the hub sends the transcript log to a summarizer that calls the Claude API, and each finished clip to a transcriber that calls a speech-to-text provider](docs/architecture-system.png)
 
 One WebSocket per client carries JSON control messages as text frames and raw audio as binary frames (16 kHz, mono, signed 16-bit PCM, no header). The server never mixes audio; it relays the floor holder's frames to everyone else on the channel.
 
@@ -53,8 +63,8 @@ shared/src/constants/         the audio format and the protocol enums (error cod
 server/src/hub/Hub.ts         channels, presence, floor control, transmission log
 server/src/attachGateway.ts   WebSocket transport: validation, heartbeat, backpressure
 server/src/createApp.ts       HTTP server (/health, /api/channels) with the gateway attached
-server/src/ai/                the Claude summariser
-server/src/types/             option and state types, including the speech-to-text interface
+server/src/ai/                the Claude summariser; speech-to-text (Gemini, Groq, Deepgram)
+server/src/types/             option and state types, including the interfaces the AI providers sit behind
 web/src/store/OngeaStore.ts   client state: socket, reconnect, talk phases, missed count
 web/src/audio/                mic capture (AudioWorklet), jitter-buffered playback, browser speech-to-text
 web/src/components/           join screen, talk button, log, catch-up panel
@@ -88,7 +98,9 @@ Every message is typed in [shared/src/types/index.ts](shared/src/types/index.ts)
 
 **Push-to-talk makes transcription simple.** Each button release is one complete utterance, so transcription needs no streaming and no silence detection: one clip in, one transcript out.
 
-**Transcripts come from the speaker's browser for now.** The Web Speech API is free and needs no key, so anyone can run the demo. The costs: it works in Chrome, Edge and Safari but not Firefox, and Chrome sends the audio to Google. Only the speaker may transcribe a transmission, and only once. The server has a `Transcriber` interface ready for a hosted provider.
+**The server transcribes, and the browser is the fallback.** The first version had each speaker's browser transcribe its own speech with the Web Speech API: free, no key. Testing on a phone showed the flaw. Android gave no transcript, so that person's words were missing from the log and invisible to the AI brief. A log is only worth summarising if everyone is in it, so the server now sends each finished clip to a speech-to-text provider and broadcasts the text. The server already had the audio, which is what the relay design bought. Three providers sit behind one small interface, Google's Gemini Transcribe, Groq's hosted Whisper and Deepgram, chosen by whichever key is set. The second and third were each added in a few minutes when a provider's sign-up turned out to be unavailable from where I was working, which is the argument for the interface. The costs: another provider and key, a fraction of a cent per minute of speech, and the audio leaves the server for a third party. Without a key the server tells clients to use the browser path, so the demo still runs with no accounts at all. On that path only the speaker may transcribe a transmission, and only once.
+
+**A bad key is found at startup, not mid-conversation.** The server sends one second of silence through the configured provider before it starts listening. If that fails it logs why and falls back to browser transcripts, instead of promising ones that never arrive.
 
 **State lives in memory, behind one class.** `Hub` holds all channel state and has no socket code, which is why it is easy to unit-test and why the scaling plan is mostly about replacing what is inside it. The web client follows the same shape: `OngeaStore` owns the socket and all state, and the components only render it.
 
@@ -165,7 +177,7 @@ Beyond that: regional media servers close to users, and metrics on the numbers t
 ## Testing
 
 ```bash
-npm test           # Vitest: 38 server tests and 165 web tests
+npm test           # Vitest: 73 server tests and 172 web tests
 npm run test:e2e   # Playwright: 3 checks against the server, 3 in a real browser
 npm run lint       # ESLint
 npm run format     # Prettier check (format:fix rewrites)
@@ -173,7 +185,7 @@ npm run typecheck
 npm run build      # production build of the web client into web/dist
 ```
 
-- **Server tests:** floor rules, relay, the talk limit, disconnects, backpressure, transcripts, summaries with a stand-in model, and a run over real sockets.
+- **Server tests:** floor rules, relay, the talk limit, disconnects, backpressure, transcripts, the Gemini, Groq and Deepgram clients against a local stand-in, summaries with a stand-in model, and runs over real sockets, one of which carries a clip all the way to a stand-in provider and the transcript back.
 - **Web tests:** every component, hook and helper, and the store against a stand-in socket: joining, the talk phases, the held-back first audio, reconnecting, the missed count.
 - **Browser tests** ([e2e/two-browsers.spec.ts](e2e/two-browsers.spec.ts), [e2e/phone.spec.ts](e2e/phone.spec.ts)): Chromium windows with a simulated microphone join, talk, get the busy refusal, release, log, use the space bar, arrive late and see a missed count, and leave. One runs at phone size and checks the page does not move under a held talk button.
 
@@ -187,13 +199,17 @@ Code conventions (import order, naming, where types and constants live, how test
 
 The server and the web client deploy separately.
 
-**Server on Render.** [render.yaml](render.yaml) is a Render Blueprint. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI briefs.
+**Server on Render.** [render.yaml](render.yaml) is a Render Blueprint. In Render choose New > Blueprint and pick this repository. Render installs with `npm install`, starts with `npm start`, sets `PORT` itself and checks `/health`. It asks for `ANTHROPIC_API_KEY` in its dashboard; leave it empty to run without AI briefs. For server speech-to-text, add `GEMINI_API_KEY`, `GROQ_API_KEY` or `DEEPGRAM_API_KEY` under the service's Environment tab.
 
 **Web client on Vercel.** [vercel.json](vercel.json) tells Vercel to run `npm run build` and serve `web/dist`. Import the repository in Vercel and set one environment variable, `VITE_WS_URL`, to the server's address exactly as Render shows it, for example `https://ongea-server.onrender.com`. (The full socket address, `wss://ongea-server.onrender.com/ws`, works too.) Create it as a plain config value, not a secret: the browser has to read it. Vercel then builds a preview for every pull request.
 
 ## Known gaps
 
 - The Claude call is covered by automated tests with a stand-in model only. The test suite never calls the live API.
+- The speech-to-text calls are tested against a local stand-in. None has yet been run against the live service.
+- Gemini's free tier allows 300 transcriptions a day and 30 a minute, and Google may use free-tier audio to improve its products. Enough for a demo; real use needs the paid tier.
+- Whisper can invent a short phrase for a clip that holds only noise. Clips under 300 ms are skipped; a loudness check before transcribing would be the next step.
+- Users are not told that their speech is sent to a transcription provider and to Claude. A real product needs that notice.
 - The browser tests run in desktop Chromium with a simulated microphone, plus one check at phone size. Real phones and other browsers are not covered.
 - No authentication, no persistence, and the server does not serve the built web app: in development Vite proxies to it, and deployed they run on separate hosts.
 - One visual theme.

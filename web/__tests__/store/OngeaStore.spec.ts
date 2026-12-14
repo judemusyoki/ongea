@@ -569,6 +569,94 @@ describe('OngeaStore', () => {
     })
   })
 
+  describe('waiting for a transcript', () => {
+    const bobTalks = (socket: FakeSocket, logged = true) => {
+      socket.receive({ type: 'floor_taken', holder: BOB, transmissionId: 'tx-2', startedAt: 7_000 })
+      socket.receive({
+        type: 'floor_released',
+        transmissionId: 'tx-2',
+        reason: ReleaseReason.RELEASED,
+        durationMs: 1_800,
+        logged,
+      })
+    }
+
+    test('marks a logged transmission as transcribing until its transcript arrives', async () => {
+      const { store, socket } = await joinChannel()
+      bobTalks(socket)
+      expect(store.getSnapshot().transcribing).toEqual(['tx-2'])
+
+      socket.receive({
+        type: 'transcript',
+        transmissionId: 'tx-2',
+        speaker: BOB,
+        startedAt: 7_000,
+        text: 'copy that',
+      })
+      expect(store.getSnapshot().transcribing).toEqual([])
+      expect(store.getSnapshot().log[0]!.transcript).toBe('copy that')
+    })
+
+    test('marks my own transmissions too', async () => {
+      const { store, socket } = await goLive()
+      socket.receive({
+        type: 'floor_released',
+        transmissionId: 'tx-1',
+        reason: ReleaseReason.TIMEOUT,
+        durationMs: 20_000,
+        logged: true,
+      })
+      expect(store.getSnapshot().transcribing).toEqual(['tx-1'])
+      expect(store.getSnapshot().log).toHaveLength(1)
+    })
+
+    test('gives the server twelve seconds, then shows the entry as voice only', async () => {
+      const { store, socket } = await joinChannel()
+      bobTalks(socket)
+
+      vi.advanceTimersByTime(11_999)
+      expect(store.getSnapshot().transcribing).toEqual(['tx-2'])
+      vi.advanceTimersByTime(1)
+      expect(store.getSnapshot().transcribing).toEqual([])
+    })
+
+    test("gives the speaker's browser three seconds when the server does not transcribe", async () => {
+      const { store, socket } = await joinChannel({
+        welcome: { transcription: TranscriptionSource.CLIENT },
+      })
+      bobTalks(socket)
+
+      vi.advanceTimersByTime(2_999)
+      expect(store.getSnapshot().transcribing).toEqual(['tx-2'])
+      vi.advanceTimersByTime(1)
+      expect(store.getSnapshot().transcribing).toEqual([])
+    })
+
+    test('giving up on one entry leaves a later one waiting', async () => {
+      const { store, socket } = await joinChannel()
+      bobTalks(socket)
+      vi.advanceTimersByTime(6_000)
+      socket.receive({ type: 'floor_taken', holder: BOB, transmissionId: 'tx-3', startedAt: 9_000 })
+      socket.receive({
+        type: 'floor_released',
+        transmissionId: 'tx-3',
+        reason: ReleaseReason.RELEASED,
+        durationMs: 900,
+        logged: true,
+      })
+      expect(store.getSnapshot().transcribing).toEqual(['tx-2', 'tx-3'])
+
+      vi.advanceTimersByTime(6_000)
+      expect(store.getSnapshot().transcribing).toEqual(['tx-3'])
+    })
+
+    test('a tap that was not logged is not waited for', async () => {
+      const { store, socket } = await joinChannel()
+      bobTalks(socket, false)
+      expect(store.getSnapshot().transcribing).toEqual([])
+    })
+  })
+
   describe('dictation', () => {
     const clientSide: Setup = { welcome: { transcription: TranscriptionSource.CLIENT } }
 

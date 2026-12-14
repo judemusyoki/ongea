@@ -23,6 +23,7 @@ export const createInitialState = (): State => {
     micReady: false,
     members: [],
     log: [],
+    transcribing: [],
     floor: null,
     talk: TalkPhase.IDLE,
     caption: '',

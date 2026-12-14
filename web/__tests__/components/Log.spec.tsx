@@ -61,6 +61,20 @@ describe('Log', () => {
     expect(entries[2]).toHaveTextContent('lost connection')
   })
 
+  test('says an entry is being transcribed while its transcript is expected', () => {
+    const log = [
+      makeTransmission({ id: 'a', transcript: null }),
+      makeTransmission({ id: 'b', transcript: null }),
+      makeTransmission({ id: 'c' }),
+    ]
+    render(<Log state={makeState({ log, transcribing: ['a', 'c'] })} />)
+    const entries = screen.getAllByTestId('log-entry')
+    expect(entries[0]).toHaveTextContent('Transcribing…')
+    expect(entries[1]).toHaveTextContent('Voice only, no transcript')
+    expect(entries[2], 'a transcript that has arrived wins').toHaveTextContent('gate two is clear')
+    expect(entries[2]).not.toHaveTextContent('Transcribing…')
+  })
+
   test('shows who is talking now, with my own live caption', () => {
     const { rerender } = render(<Log state={makeState({ floor: makeFloor() })} />)
     expect(screen.getByTestId('log-live-entry')).toHaveTextContent('Bob')

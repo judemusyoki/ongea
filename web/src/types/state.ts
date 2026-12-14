@@ -47,6 +47,8 @@ export type State = {
   micReady: boolean
   members: Member[]
   log: Transmission[]
+  /** Ids of logged transmissions whose transcript is still expected. */
+  transcribing: string[]
   floor: Floor | null
   talk: TalkPhase
   /** Live transcript of what I am saying right now. */

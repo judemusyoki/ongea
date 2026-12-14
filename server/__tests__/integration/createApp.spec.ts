@@ -1,13 +1,10 @@
 import type { AddressInfo } from 'node:net'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
-import { WebSocket } from 'ws'
 
+import { SocketClient } from '../helpers/SocketClient'
 import { createApp } from '@/createApp'
-import type { ClientMessage, ServerMessage } from '@ongea/shared/types'
 import type { App } from '@/types/app'
 import { ErrorCode } from '@ongea/shared/constants/ErrorCode'
-
-type Of<T extends ServerMessage['type']> = Extract<ServerMessage, { type: T }>
 
 let app: App
 let port: number
@@ -25,61 +22,10 @@ beforeAll(async () => {
 
 afterAll(() => app.close())
 
-/** A real WebSocket client that queues what it receives. */
-class Client {
-  private readonly messages: ServerMessage[] = []
-  private readonly audio: Buffer[] = []
-  private wake: (() => void) | null = null
-
-  private constructor(readonly ws: WebSocket) {
-    ws.on('message', (data, isBinary) => {
-      if (isBinary) this.audio.push(data as Buffer)
-      else this.messages.push(JSON.parse(data.toString()) as ServerMessage)
-      this.wake?.()
-    })
-  }
-
-  static async open(): Promise<Client> {
-    const ws = new WebSocket(`ws://localhost:${port}/ws`)
-    const client = new Client(ws)
-    await new Promise((resolve, reject) => ws.once('open', resolve).once('error', reject))
-    return client
-  }
-
-  send(message: ClientMessage): void {
-    this.ws.send(JSON.stringify(message))
-  }
-
-  private async take<T>(queue: T[], match: (item: T) => boolean, what: string): Promise<T> {
-    const deadline = Date.now() + 2_000
-    for (;;) {
-      const index = queue.findIndex(match)
-      if (index >= 0) return queue.splice(index, 1)[0]!
-      const remaining = deadline - Date.now()
-      if (remaining <= 0) throw new Error(`timed out waiting for ${what}`)
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(resolve, remaining)
-        this.wake = () => {
-          clearTimeout(timer)
-          resolve()
-        }
-      })
-    }
-  }
-
-  next<T extends ServerMessage['type']>(type: T): Promise<Of<T>> {
-    return this.take(this.messages, (m) => m.type === type, `"${type}"`) as Promise<Of<T>>
-  }
-
-  nextAudio(): Promise<Buffer> {
-    return this.take(this.audio, () => true, 'an audio frame')
-  }
-}
-
 describe('createApp over a real socket', () => {
   test('two clients talk over a real socket', async () => {
-    const alice = await Client.open()
-    const bob = await Client.open()
+    const alice = await SocketClient.open(port)
+    const bob = await SocketClient.open(port)
     await alice.next('welcome')
     await bob.next('welcome')
 
@@ -116,7 +62,7 @@ describe('createApp over a real socket', () => {
   })
 
   test('malformed messages get an error and the connection survives', async () => {
-    const client = await Client.open()
+    const client = await SocketClient.open(port)
     await client.next('welcome')
 
     client.ws.send('not json')

@@ -14,6 +14,8 @@ describe('createInitialState', () => {
     expect(state.talk).toBe(TalkPhase.IDLE)
     expect(state.summary.status).toBe(SummaryStatus.IDLE)
     expect(state.members).toEqual([])
+    expect(state.log).toEqual([])
+    expect(state.transcribing).toEqual([])
     expect(state.floor).toBeNull()
   })
 

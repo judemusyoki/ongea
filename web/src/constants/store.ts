@@ -7,6 +7,10 @@ export const HANG_MS = 150
 /** How long a notice ("Alice is talking") stays in the status line. */
 export const NOTICE_MS = 3_000
 
+/** How long an entry reads "Transcribing…" before it is shown as voice only. */
+export const SERVER_TRANSCRIPT_WAIT_MS = 12_000
+export const BROWSER_TRANSCRIPT_WAIT_MS = 3_000
+
 /** One second of audio buffered while waiting for the floor. */
 export const MAX_PENDING_FRAMES = 25
 

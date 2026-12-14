@@ -81,7 +81,7 @@ web/src/
 ├── main.tsx               # Entry point: mounts <App />
 ├── App.tsx                # Join screen or channel screen, from the store's state
 ├── components/            # JoinScreen, ChannelScreen, People, TalkButton, Log, AwayMarker, Brief, Words, LanguageMenu, InviteButton, ThemeSwitch, Mesh
-├── hooks/                 # useOngea (the store's state), useSecondsLeft
+├── hooks/                 # useOngea (the store's state), useSecondsLeft, useWash (where a button's hover ink starts)
 ├── store/                 # OngeaStore (socket + state machine) and the `store` singleton
 ├── audio/                 # AudioEngine (mic capture, playback, tones), Dictation (speech-to-text)
 ├── constants/             # UI enums (TalkPhase, TalkMode, Screen, Theme…) and limits, grouped by module

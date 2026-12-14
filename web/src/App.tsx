@@ -6,6 +6,7 @@ import { getTalkMode } from '@/lib/getTalkMode'
 
 // Hooks
 import { useOngea } from '@/hooks/useOngea'
+import { useWash } from '@/hooks/useWash'
 
 // Components
 import ChannelScreen from '@/components/ChannelScreen'
@@ -18,6 +19,7 @@ import { TalkMode } from '@/constants/TalkMode'
 
 const App: FC = () => {
   const state = useOngea()
+  useWash()
   const onChannel = state.screen === Screen.CHANNEL
 
   return (

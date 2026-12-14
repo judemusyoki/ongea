@@ -8,7 +8,7 @@ The idea I explored: **a radio channel with a memory.** Radio is live and gone t
 
 I chose the full-stack option: a working server and web client, plus a design for the parts I did not build.
 
-The screen is built around the one thing the app does. The talk button sits in the middle, the people on the channel sit above it, and the conversation reads like a chat with the catch-up button placed at the point where you stopped listening. It comes in four themes (dark, light, 90s desktop, and the plain original), switched from the header and remembered per browser.
+The screen is built around the one thing the app does. The talk button sits in the middle, the people on the channel sit above it, and the conversation reads like a chat with the catch-up button placed at the point where you stopped listening. It comes in four themes (dark, light, 90s desktop, and the plain original), switched from the header and remembered per browser. Outside the 90s theme, buttons fill with ink from wherever the pointer comes in, and the label inverts as the ink passes.
 
 ## Run it
 

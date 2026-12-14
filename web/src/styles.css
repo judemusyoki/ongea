@@ -398,6 +398,81 @@ button {
   cursor: not-allowed;
 }
 
+/*
+ * Wash: on hover, ink spreads through a button from the point where the pointer came in, and the
+ * label turns to the opposite colour exactly where the ink has reached. One animated number,
+ * --wash-r, is the edge of two matching radial gradients: one behind the label, one clipped to the
+ * label's own letters. hooks/useWash.ts says where it starts. The 90s theme is left out: its
+ * buttons sink when pressed instead.
+ */
+@property --wash-r {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.chip {
+  --rest-bg: var(--chip-bg);
+  --rest-ink: var(--chip-ink);
+}
+
+.primary {
+  --rest-bg: var(--accent);
+  --rest-ink: var(--on-accent);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  :root:not([data-theme='retro']) :is(.chip, .primary):not(:disabled) {
+    --wash-r: 0%;
+    --wash-x: 50%;
+    --wash-y: 50%;
+    --wash-from: circle at var(--wash-x) var(--wash-y);
+    color: transparent;
+    background-color: var(--rest-bg);
+    background-image:
+      radial-gradient(
+        var(--wash-from),
+        var(--bg) calc(var(--wash-r) - 1px),
+        var(--rest-ink) var(--wash-r)
+      ),
+      radial-gradient(
+        var(--wash-from),
+        var(--ink) calc(var(--wash-r) - 1px),
+        transparent var(--wash-r)
+      );
+    -webkit-background-clip: text, border-box;
+    background-clip: text, border-box;
+    filter: none;
+    transition:
+      --wash-r 460ms cubic-bezier(0.22, 1, 0.36, 1),
+      filter 120ms ease-out,
+      box-shadow 200ms ease-out;
+  }
+
+  /* Pressing fills it too, which is all a touch screen gets, and dims it while held. */
+  :root:not([data-theme='retro']) :is(.chip, .primary):is(:focus-visible, :active):not(:disabled) {
+    --wash-r: 110%;
+  }
+
+  :root:not([data-theme='retro']) :is(.chip, .primary):active:not(:disabled) {
+    filter: brightness(0.9);
+  }
+
+  @media (hover: hover) {
+    :root:not([data-theme='retro']) :is(.chip, .primary):hover:not(:disabled) {
+      --wash-r: 110%;
+    }
+  }
+
+  /* The system picks the colours here, so the label must not be left see-through. */
+  @media (forced-colors: active) {
+    :root:not([data-theme='retro']) :is(.chip, .primary):not(:disabled) {
+      color: ButtonText;
+      background: ButtonFace;
+    }
+  }
+}
+
 .link {
   padding: 0;
   background: none;
@@ -429,6 +504,19 @@ button {
 .themes button[aria-pressed='true'] {
   background: var(--seg-on-bg);
   color: var(--chip-ink);
+}
+
+:root:not([data-theme='retro']) .themes button {
+  transition:
+    color 160ms ease-out,
+    background-color 160ms ease-out;
+}
+
+@media (hover: hover) {
+  :root:not([data-theme='retro']) .themes button:hover:not([aria-pressed='true']) {
+    background: var(--chip-hover);
+    color: var(--chip-ink);
+  }
 }
 
 /* Join screen */
@@ -1638,8 +1726,9 @@ button {
   letter-spacing: 0.08em;
 }
 
-[data-theme='basic'] .chip:hover:not(:disabled) {
-  box-shadow: inset 0 0 0 1px var(--muted);
+/* The outline takes the ink's colour as the ink fills the button, so no ring is left round it. */
+[data-theme='basic'] .chip:is(:hover, :focus-visible, :active):not(:disabled) {
+  box-shadow: inset 0 0 0 1px var(--ink);
 }
 
 [data-theme='basic'] .chip {
@@ -1919,7 +2008,9 @@ button {
   .talk[data-mode='requesting'],
   .bars i,
   .brief-text[data-streaming]::after,
-  [data-theme='retro'] :is(.chip, .primary, .themes button, .talk) {
+  [data-theme='retro'] :is(.chip, .primary, .themes button, .talk),
+  :root:not([data-theme='retro']) :is(.chip, .primary):not(:disabled),
+  :root:not([data-theme='retro']) .themes button {
     animation: none;
     transition: none;
   }

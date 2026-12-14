@@ -40,15 +40,15 @@ The startup log line says whether summaries are on.
 ## Checks
 
 ```bash
-npm test           # Vitest: 38 server tests and 151 web tests (components, the store, helpers)
-npm run test:e2e   # Playwright: 3 checks against the server, 2 in a real browser
+npm test           # Vitest: 38 server tests and 153 web tests (components, the store, helpers)
+npm run test:e2e   # Playwright: 3 checks against the server, 3 in a real browser
 npm run lint       # ESLint
 npm run format     # Prettier check (format:fix rewrites)
 npm run typecheck
 npm run build      # production build of the web client into web/dist
 ```
 
-The browser tests open Chromium windows with a simulated microphone and have them talk to each other through the real server: one holds the button, the other receives the audio, a third joins late and sees what it missed. They need Playwright's Chromium once per machine:
+The browser tests open Chromium windows with a simulated microphone and have them talk to each other through the real server: one holds the button, the other receives the audio, a third joins late and sees what it missed. One runs at phone size and checks the page does not move under a held talk button. They need Playwright's Chromium once per machine:
 
 ```bash
 npx playwright install chromium

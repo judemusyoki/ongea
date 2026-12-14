@@ -17,12 +17,14 @@ type LogProps = {
 const clock = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
 const Log: FC<LogProps> = ({ state }) => {
-  const end = useRef<HTMLLIElement>(null)
+  const list = useRef<HTMLOListElement>(null)
   const { log, floor, caption, userId } = state
 
-  // Keep the newest entry in view.
+  // Keep the newest entry in view by scrolling the list itself. `scrollIntoView` would also scroll
+  // the page, which on a phone drags the talk button out from under the thumb holding it.
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'end' })
+    const entries = list.current
+    if (entries) entries.scrollTop = entries.scrollHeight
   }, [log, floor, caption])
 
   const noTranscripts = state.clientTranscribes && !state.canDictate
@@ -40,7 +42,7 @@ const Log: FC<LogProps> = ({ state }) => {
         </p>
       )}
 
-      <ol className='entries'>
+      <ol className='entries' ref={list} data-testid='log-entries'>
         {log.length === 0 && !floor && (
           <li className='empty' data-testid='log-empty'>
             Nothing said yet. Hold the button and say something.
@@ -80,7 +82,6 @@ const Log: FC<LogProps> = ({ state }) => {
             {floor.mine && caption && <p>{caption}</p>}
           </li>
         )}
-        <li ref={end} aria-hidden='true' />
       </ol>
     </section>
   )

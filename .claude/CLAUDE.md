@@ -1,0 +1,160 @@
+# Ongea
+
+Push-to-talk voice channels: join a channel, hold a button, and everyone else on the channel hears you. One person talks at a time. Every transmission is logged with a transcript, so an LLM can brief anyone who missed it.
+
+## Tech Stack
+
+- **Language**: TypeScript 6.0 (strict mode), ES modules, Node 22+
+- **Monorepo**: npm workspaces — `shared`, `server` (and `web`, once built)
+- **Server**: Node `http` + `ws` (WebSocket), run with `tsx`
+- **AI**: Anthropic SDK (`@anthropic-ai/sdk`) for catch-up summaries
+- **Web client** (planned): React 19 + Vite, hand-written CSS (no component library)
+- **Unit & component tests**: Vitest
+- **E2E tests**: Playwright
+- **Lint / format**: ESLint 10 (flat config) + Prettier
+- **Git hooks**: husky pre-commit (format → test → lint → typecheck)
+
+## Commands
+
+```bash
+npm run dev              # Server on :8080, restarts on change
+npm start                # Server, no watch
+npm run lint             # ESLint
+npm run format           # Prettier check
+npm run format:fix       # Prettier fix
+npm test                 # Vitest (run once)
+npm run test:watch       # Vitest watch mode
+npm run test:e2e         # Playwright E2E tests
+npm run test:e2e:ui      # Playwright UI mode
+npm run test:e2e:debug   # Playwright debug mode
+npm run typecheck        # tsc --noEmit for every workspace
+```
+
+## Path Alias
+
+`@/*` maps to `./src/*` inside each workspace (`server/src`, later `web/src`). The shared package is imported by name: `@ongea/shared/types` and `@ongea/shared/constants/<Name>`. Every local import uses one of these — never a relative path.
+
+```typescript
+// Node
+import { randomUUID } from 'node:crypto'
+import type { Server } from 'node:http'
+
+// Third-party
+import { WebSocket, WebSocketServer } from 'ws'
+
+// Lib
+import { parseClientMessage } from '@/lib/parseClientMessage'
+import { toBuffer } from '@/lib/toBuffer'
+
+// Server
+import type { Hub } from '@/hub/Hub'
+
+// Types
+import type { ClientMessage } from '@ongea/shared/types'
+import type { GatewayOptions } from '@/types/gateway'
+
+// Constants
+import { ErrorCode } from '@ongea/shared/constants/ErrorCode'
+import { MAX_PAYLOAD_BYTES } from '@/constants/gateway'
+```
+
+## Architecture
+
+```
+shared/src/                # The wire protocol, used by both sides ("global" code)
+├── constants/             # AUDIO format and protocol enums — one export per file
+└── types/index.ts         # Message and record types
+server/src/
+├── index.ts               # Entry point: reads configuration, starts listening
+├── createApp.ts           # HTTP server (/health, /api/channels) with the gateway attached
+├── attachGateway.ts       # WebSocket transport: validation, heartbeat, backpressure
+├── hub/Hub.ts             # Channels, presence, floor control, transmission log
+├── ai/                    # ClaudeSummarizer and its SummaryError
+├── constants/             # Limits and defaults, grouped by module
+├── lib/                   # One small function per file
+└── types/                 # Option and state types, grouped by module
+server/__tests__/          # Vitest specs, mirroring server/src
+e2e/                       # Playwright specs
+docs/                      # Architecture page and its rendered images
+```
+
+Each workspace keeps its own co-located folders:
+
+- `components/` — UI components (web)
+- `hooks/` — custom hooks (web)
+- `lib/` — utility functions
+- `types/` — TypeScript types
+- `constants/` — constants and enums
+
+Code used by both the server and the web client lives in `shared/`. Promote something there only when both sides need it.
+
+## Global Conventions
+
+### Naming
+
+- **Files**: Match the export name — `Hub.ts`, `createApp.ts`, `parseClientMessage.ts`, `ErrorCode.ts`
+- **Components**: PascalCase — `TalkButton`, `JoinScreen`
+- **Functions**: camelCase verbs — `createApp`, `attachGateway`, `buildSummaryPrompt`
+- **Classes**: PascalCase — `Hub`, `ClaudeSummarizer`
+- **Types**: PascalCase — `Member`, `Transmission`, `HubOptions`
+- **Type files**: lowercase module name — `hub.ts`, `gateway.ts`, `ai.ts`
+- **Enums**: PascalCase name, UPPER_SNAKE_CASE values — `ReleaseReason.TIMEOUT`
+- **Constants**: UPPER_SNAKE_CASE — `MAX_PAYLOAD_BYTES`, `CHANNEL_PATTERN`
+
+### Import Order
+
+Each group gets a comment heading (`// Node`, `// Lib`, …) and a blank line before the next.
+
+1. `'use client'`-style directives, if any
+2. Node built-ins (`node:*`)
+3. React
+4. Third-party libraries
+5. Lib (`@/lib/...`)
+6. Server modules (`@/hub/...`, `@/ai/...`, `@/createApp`) — server only
+7. Hooks (`@/hooks/...`) — web only
+8. Components (`@/components/...`) — web only
+9. Types (`@ongea/shared/types`, then `@/types/...`)
+10. Constants (`@ongea/shared/constants/...`, then `@/constants/...`)
+
+### Code Style (Prettier)
+
+- No semicolons
+- Single quotes, JSX single quotes
+- 2-space indent, 100 char print width
+- Trailing commas everywhere
+- Arrow parens always
+
+### Do
+
+- Use the `@/` alias (or `@ongea/shared/...`) for **every** local import — never relative paths (`../`, `./`), even for a sibling file in the same folder. ESLint enforces this in `src/`.
+  - `import { Hub } from './hub/Hub'` → `import { Hub } from '@/hub/Hub'`
+  - `import { formatTime } from './formatTime'` → `import { formatTime } from '@/lib/formatTime'`
+  - Inside `shared/`, import by package name: `@ongea/shared/constants/ErrorCode`. (`@/` there would resolve against whichever workspace is compiling it.)
+- Use `import type` for anything used only as a type (`verbatimModuleSyntax` is on).
+- Use `type` for object shapes, never `interface`.
+- Use the enums in `@ongea/shared/constants/` for protocol values — `ErrorCode.BAD_MESSAGE`, never the string `'bad_message'`.
+- Write functions as arrow-function constants with named exports.
+- Validate everything that arrives over the socket in `parseClientMessage` before the hub sees it.
+- Keep the hub free of transport code: it talks to clients only through the `Connection` type.
+
+### Don't
+
+- Don't add barrel files (`index.ts` that re-exports) — import each file directly. `types/index.ts` in `shared/` holds the types themselves; it is not a barrel.
+- Don't use default exports for functions, classes, constants or types (components use default export).
+- Don't put more than one function in a `lib/` file.
+- Don't log tokens, keys or other credential material — ESLint blocks credential-shaped names in `console.*` calls.
+- Don't change a message in `shared/src/types/index.ts` without updating both the server and the client: it is the contract between them.
+
+### The message `type` field
+
+`ClientMessage` and `ServerMessage` are discriminated unions tagged by a string literal (`type: 'join'`, `type: 'floor_granted'`). Those tags stay string literals so TypeScript can narrow on them in a `switch`. Every other fixed set of protocol values is an enum.
+
+## Environment Variables
+
+All optional. Copy `.env.example` to `.env` at the repo root.
+
+- `PORT` — HTTP and WebSocket port (default `8080`)
+- `MAX_TALK_MS` — Longest single transmission (default `30000`)
+- `HISTORY_LIMIT` — Transmissions kept per channel (default `200`)
+- `ANTHROPIC_API_KEY` — Turns on AI catch-up summaries
+- `E2E_SERVER_URL` — Server the Playwright specs run against (default `http://localhost:8080`)

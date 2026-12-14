@@ -10,7 +10,7 @@ paths:
 ## Current State
 
 - **Server unit & integration tests**: Vitest — 9 spec files, 38 passing tests, in `server/__tests__/`
-- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 25 spec files, 153 passing tests, in `web/__tests__/`
+- **Web unit & component tests**: Vitest + jsdom + `@testing-library/react` — 25 spec files, 165 passing tests, in `web/__tests__/`
 - **E2E tests**: Playwright in `e2e/` — 3 specs against the server (no browser) and 3 in Chromium against the web client
 - **Test runner**: Vitest (NOT Jest, NOT `node:test` — do not use `jest.fn()`, `node:assert`, etc.)
 - **Commands**: `npm test` (both workspaces), `npm run test:watch -w @ongea/web` (or `-w @ongea/server`), `npm run test:e2e`

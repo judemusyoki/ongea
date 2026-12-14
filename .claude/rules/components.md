@@ -69,6 +69,7 @@ export default TalkButton
 - Components act by calling the store singleton: `store.join()`, `store.press()`, `store.release()`, `store.catchUp()`, `store.markSeen()`, `store.setLanguage()`, `store.setTheme()`, `store.leave()`. They never touch the socket or the audio engine themselves.
 - Anything worked out from the state (the talk button's mode, the headline and the line under it, where the away marker goes) is a `lib/` function, so it can be tested without rendering.
 - A component that needs something from elsewhere on the page takes it as a prop. `Mesh`, the animated background, is given `theme` and `live` by `App` and never reads the store.
+- What the stylesheet decides and a component needs to know (how many people fit the crowded row) is read from CSS variables by a hook (`usePlaces` reads `--slot` and `--rows`), so each theme and screen size can say its own without the component changing
 - `useState` in a component is for what only that component cares about: form fields, a "copied" flash, where in the conversation a brief was asked for.
 
 ## Rules

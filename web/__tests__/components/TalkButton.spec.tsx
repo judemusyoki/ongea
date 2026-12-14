@@ -122,6 +122,26 @@ describe('TalkButton', () => {
     expect(screen.getByTestId('field')).toHaveValue('a b')
   })
 
+  test("the space bar is left alone inside a dialog, where it presses that dialog's buttons", async () => {
+    const user = userEvent.setup()
+    const close = vi.fn()
+    render(
+      <>
+        <dialog open>
+          <button data-testid='close' onClick={close}>
+            Close
+          </button>
+        </dialog>
+        <TalkButton state={makeState()} />
+      </>,
+    )
+    screen.getByTestId('close').focus()
+    await user.keyboard('[Space]')
+
+    expect(store.press).not.toHaveBeenCalled()
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
   test('leaving the window releases the button', () => {
     render(<TalkButton state={makeState({ talk: TalkPhase.LIVE })} />)
     // user-event has no way to take focus away from the whole window.

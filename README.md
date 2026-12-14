@@ -10,6 +10,8 @@ I chose the full-stack option: a working server and web client, plus a design fo
 
 The screen is built around the one thing the app does. The talk button sits in the middle, the people on the channel sit above it, and the conversation reads like a chat with the catch-up button placed at the point where you stopped listening. It comes in four themes (dark, light, 90s desktop, and the plain original), switched from the header and remembered per browser. Outside the 90s theme, buttons fill with ink from wherever the pointer comes in, and the label inverts as the ink passes.
 
+The button stays put however many people join. Up to three others get a large circle each; four or more become one compact row on a phone (two on a wide screen) that ends in "+N", with the full list one tap away. Whoever is talking is never hidden behind "+N": they take the last place in the row while they talk.
+
 ## Run it
 
 Needs Node 22.
@@ -72,7 +74,7 @@ server/src/ai/                the Claude summariser and translator; speech-to-te
 server/src/types/             option and state types, including the interfaces the AI providers sit behind
 web/src/store/OngeaStore.ts   client state: socket, reconnect, talk phases, missed count, reading language, theme
 web/src/audio/                mic capture (AudioWorklet), jitter-buffered playback, browser speech-to-text
-web/src/components/           join screen, talk side, conversation, catch-up marker, reading-language menu, theme switch, background net
+web/src/components/           join screen, talk side, people row and list, conversation, catch-up marker, reading-language menu, theme switch, background net
 web/src/constants/themes.ts   the four themes and the default; web/src/styles.css holds each one's colours
 web/src/lib/, server/src/lib/ small helpers, one function per file
 server/__tests__/, web/__tests__/  Vitest specs, mirroring the source
@@ -191,8 +193,9 @@ Beyond that: regional media servers close to users, and metrics on the numbers t
 ## Testing
 
 ```bash
-npm test           # Vitest: 101 server tests and 202 web tests
-npm run test:e2e   # Playwright: 3 checks against the server, 3 in a real browser
+npm test           # Vitest: 101 server tests and 387 web tests
+npm run test:e2e   # Playwright: 3 checks against the server, 8 in a real browser
+npm run crowd -- ops 10   # 10 mock listeners join channel "ops" and take turns talking, to see a crowd
 npm run lint       # ESLint
 npm run format     # Prettier check (format:fix rewrites)
 npm run typecheck
@@ -201,7 +204,7 @@ npm run build      # production build of the web client into web/dist
 
 - **Server tests:** floor rules, relay, the talk limit, disconnects, backpressure, transcripts, the Gemini, Groq and Deepgram clients and the Claude translator against a local stand-in, summaries and translations with stand-in models, and runs over real sockets: one carries a clip all the way to a stand-in provider and the transcript back, another a reading language and the translations it brings.
 - **Web tests:** every component, hook and helper, and the store against a stand-in socket: joining, the talk phases, the held-back first audio, reconnecting, the missed count, the reading language, the theme. The background net is drawn onto a stand-in canvas.
-- **Browser tests** ([e2e/two-browsers.spec.ts](e2e/two-browsers.spec.ts), [e2e/phone.spec.ts](e2e/phone.spec.ts)): Chromium windows with a simulated microphone join, talk, get the busy refusal, release, log, use the space bar, arrive late and see the catch-up marker, and leave. One switches through the four themes and checks the choice is remembered. One runs at phone size and checks the page does not move under a held talk button.
+- **Browser tests** ([e2e/two-browsers.spec.ts](e2e/two-browsers.spec.ts), [e2e/phone.spec.ts](e2e/phone.spec.ts), [e2e/crowd.spec.ts](e2e/crowd.spec.ts)): Chromium windows with a simulated microphone join, talk, get the busy refusal, release, log, use the space bar, arrive late and see the catch-up marker, and leave. One switches through the four themes and checks the choice is remembered. One runs at phone size and checks the page does not move under a held talk button. The crowd spec fills a channel with mock listeners and checks that the talk button does not move as they join, that the row ends in "+N" without hiding whoever is talking, and that the full list opens, closes and keeps the space bar to itself.
 
 The browser tests need Playwright's Chromium once per machine (`npx playwright install chromium`). `npm run test:e2e` reuses the server and web client if they are already running, or starts them and stops them afterwards.
 
@@ -228,6 +231,7 @@ The server and the web client deploy separately.
 - Users are not told that their speech is sent to a transcription provider and to Claude. A real product needs that notice.
 - The browser tests run in desktop Chromium with a simulated microphone, plus one check at phone size. Real phones and other browsers are not covered.
 - The four themes have been looked at in desktop Chromium and at phone size only. No automated check compares how they look.
+- The crowd layout is tested in Chromium at phone and desktop sizes with up to 40 mock listeners, and was looked at with 25 in each theme. It has not been tried on a real phone with a real crowd.
 - No authentication, no persistence, and the server does not serve the built web app: in development Vite proxies to it, and deployed they run on separate hosts.
 
 ## How I worked

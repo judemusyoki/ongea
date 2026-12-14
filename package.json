@@ -1,0 +1,15 @@
+{
+  "name": "ongea",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @ongea/server",
+    "start": "npm start -w @ongea/server",
+    "test": "npm test -w @ongea/server",
+    "typecheck": "npm run typecheck -w @ongea/server"
+  }
+}

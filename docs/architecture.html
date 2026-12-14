@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ongea architecture</title>
+<meta name="claude:search" content="Architecture overview of Ongea, a push-to-talk voice channel web app. It shows system, message-sequence and scaling diagrams with short notes on each component, the floor-control rules, the AI transcript and summary features, and what is built versus planned. A one-page technical explainer, also called a system design doc or architecture diagram.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* Layout idea: an equipment spec sheet. One left-aligned column, condensed label headings,
+     full-width diagrams, status shown as pills and as solid/dashed box edges. */
+  :root {
+    --bg: #f3f5f0;
+    --surface: #ffffff;
+    --sunken: #e9ede5;
+    --ink: #1b2420;
+    --muted: #5a685f;
+    --line: #cfd6cb;
+    --accent: #cf4a12;      /* transmit: the audio path */
+    --built: #2c7a4b;
+    --planned: #a86a0c;
+    --design: #3f6aa8;
+    --font-display: "Barlow Condensed", "Arial Narrow", "Helvetica Neue", sans-serif;
+    --font-body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #131916;
+      --surface: #1b231f;
+      --sunken: #171e1a;
+      --ink: #e5ebe3;
+      --muted: #9aa89e;
+      --line: #303c35;
+      --accent: #ff7d47;
+      --built: #62c389;
+      --planned: #e3b04d;
+      --design: #8db2e6;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #131916;
+    --surface: #1b231f;
+    --sunken: #171e1a;
+    --ink: #e5ebe3;
+    --muted: #9aa89e;
+    --line: #303c35;
+    --accent: #ff7d47;
+    --built: #62c389;
+    --planned: #e3b04d;
+    --design: #8db2e6;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 16px/1.55 var(--font-body);
+  }
+  main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 48px 24px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 56px;
+  }
+  header { display: flex; flex-direction: column; gap: 14px; }
+  h1, h2 {
+    font-family: var(--font-display);
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+    margin: 0;
+    text-wrap: balance;
+  }
+  h1 { font-size: 52px; }
+  h2 { font-size: 28px; padding-bottom: 8px; border-bottom: 2px solid var(--ink); }
+  h3 { font: 600 16px/1.3 var(--font-body); margin: 0; }
+  p { margin: 0; max-width: 65ch; }
+  .lede { font-size: 19px; color: var(--muted); }
+  code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+  section { display: flex; flex-direction: column; gap: 20px; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 14px; }
+  .legend span { display: inline-flex; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-block;
+    font: 500 11px/1 var(--font-mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 5px 8px;
+    border-radius: 3px;
+    border: 1.5px solid currentColor;
+    white-space: nowrap;
+  }
+  .pill.built { color: var(--built); }
+  .pill.planned { color: var(--planned); border-style: dashed; }
+  .pill.design { color: var(--design); border-style: dotted; }
+
+  figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  .scroll {
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .scroll svg { display: block; width: 100%; min-width: 780px; height: auto; }
+  figcaption { color: var(--muted); font-size: 14px; max-width: 75ch; }
+
+  /* Diagram marks */
+  .d-group { fill: var(--sunken); stroke: var(--line); stroke-width: 1.5; }
+  .d-box { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; }
+  .d-box.planned { stroke: var(--planned); stroke-dasharray: 6 4; }
+  .d-box.design { stroke: var(--design); stroke-dasharray: 2 4; stroke-linecap: round; }
+  .d-title { font: 600 13px var(--font-body); fill: var(--ink); }
+  .d-text { font: 400 12px var(--font-body); fill: var(--muted); }
+  .d-eyebrow { font: 500 11px var(--font-mono); fill: var(--muted); letter-spacing: 0.08em; }
+  .d-label { font: 500 11px var(--font-mono); fill: var(--ink); }
+  .d-line { stroke: var(--ink); stroke-width: 1.5; fill: none; }
+  .d-line.planned { stroke: var(--planned); stroke-dasharray: 6 4; }
+  .d-line.audio { stroke: var(--accent); stroke-width: 2.5; }
+  .d-life { stroke: var(--line); stroke-width: 1.5; }
+  .d-head { fill: var(--ink); }
+  .d-head.planned { fill: var(--planned); }
+  .d-head.audio { fill: var(--accent); }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .card p { font-size: 15px; }
+  .path { color: var(--muted); font: 400 12px var(--font-mono); overflow-wrap: anywhere; }
+
+  .specs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; margin: 0;
+           background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .specs div { background: var(--surface); padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+  .specs dt { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .specs dd { margin: 0; font: 700 26px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
+  .specs small { font: 400 13px var(--font-body); color: var(--muted); }
+
+  ul.rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; max-width: 75ch; }
+  ul.rules li { padding-left: 18px; border-left: 3px solid var(--accent); }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; min-width: 620px; font-size: 15px; }
+  th, td { text-align: left; padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  th { font: 500 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); background: var(--sunken); }
+  td:first-child { font-weight: 600; white-space: nowrap; }
+
+  ol.next { margin: 0; padding-left: 22px; display: grid; gap: 6px; max-width: 65ch; }
+
+  @media (max-width: 520px) {
+    main { padding: 32px 16px 56px; gap: 44px; }
+    h1 { font-size: 40px; }
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Ongea architecture</h1>
+  <p class="lede">Push-to-talk voice channels over one WebSocket per client. Every transmission is logged with a transcript, so an LLM can brief anyone who missed it.</p>
+  <div class="legend">
+    <span><span class="pill built">Built</span> tested, in the repo</span>
+    <span><span class="pill planned">Planned</span> next to build</span>
+    <span><span class="pill design">Design</span> write-up only</span>
+  </div>
+</header>
+
+<section>
+  <h2>System</h2>
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 1030 380" role="img" aria-label="Browsers connect by WebSocket to a gateway, which feeds a hub that owns channels and floor control. The hub sends the transcript log to a summarizer that calls the Claude API, and will send audio clips to a transcriber that calls a speech-to-text provider.">
+        <defs>
+          <marker id="s-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="s-plan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head planned" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <rect class="d-group" x="280" y="20" width="512" height="340" rx="10"/>
+        <text class="d-eyebrow" x="296" y="45">SERVER · ONE NODE PROCESS</text>
+
+        <rect class="d-box planned" x="20" y="60" width="170" height="90" rx="8"/>
+        <text class="d-title" x="36" y="87">Speaker's browser</text>
+        <text class="d-text" x="36" y="109">mic → 16 kHz PCM</text>
+        <text class="d-text" x="36" y="129">speech → text</text>
+
+        <text class="d-text" x="105" y="199" text-anchor="middle">one WebSocket each</text>
+
+        <rect class="d-box planned" x="20" y="240" width="170" height="90" rx="8"/>
+        <text class="d-title" x="36" y="267">Listeners' browsers</text>
+        <text class="d-text" x="36" y="289">audio playback</text>
+        <text class="d-text" x="36" y="309">live transcript</text>
+
+        <rect class="d-box" x="296" y="60" width="120" height="270" rx="8"/>
+        <text class="d-title" x="312" y="87">Gateway</text>
+        <text class="d-text" x="312" y="109">validate</text>
+        <text class="d-text" x="312" y="129">heartbeat</text>
+        <text class="d-text" x="312" y="149">backpressure</text>
+
+        <rect class="d-box" x="486" y="60" width="120" height="270" rx="8"/>
+        <text class="d-title" x="502" y="87">Hub</text>
+        <text class="d-text" x="502" y="109">channels</text>
+        <text class="d-text" x="502" y="129">presence</text>
+        <text class="d-text" x="502" y="149">floor control</text>
+        <text class="d-text" x="502" y="169">log</text>
+
+        <rect class="d-box" x="666" y="65" width="110" height="65" rx="8"/>
+        <text class="d-title" x="721" y="102" text-anchor="middle">Summarizer</text>
+
+        <rect class="d-box planned" x="666" y="250" width="110" height="65" rx="8"/>
+        <text class="d-title" x="721" y="287" text-anchor="middle">Transcriber</text>
+
+        <rect class="d-box" x="870" y="65" width="140" height="65" rx="8"/>
+        <text class="d-title" x="886" y="93">Claude API</text>
+        <text class="d-text" x="886" y="113">claude-opus-5-5</text>
+
+        <rect class="d-box planned" x="870" y="250" width="140" height="65" rx="8"/>
+        <text class="d-title" x="886" y="278">Speech-to-text</text>
+        <text class="d-text" x="886" y="298">hosted provider</text>
+
+        <line class="d-line" x1="190" y1="105" x2="294" y2="105" marker-end="url(#s-ink)"/>
+        <text class="d-label" x="242" y="96" text-anchor="middle">ptt + audio</text>
+
+        <line class="d-line" x1="296" y1="285" x2="192" y2="285" marker-end="url(#s-ink)"/>
+        <text class="d-label" x="242" y="276" text-anchor="middle">audio + events</text>
+
+        <line class="d-line" x1="418" y1="195" x2="484" y2="195" marker-start="url(#s-ink)" marker-end="url(#s-ink)"/>
+        <text class="d-label" x="451" y="186" text-anchor="middle">frames</text>
+
+        <line class="d-line" x1="606" y1="97" x2="664" y2="97" marker-end="url(#s-ink)"/>
+        <text class="d-label" x="635" y="88" text-anchor="middle">log</text>
+
+        <line class="d-line" x1="778" y1="97" x2="868" y2="97" marker-start="url(#s-ink)" marker-end="url(#s-ink)"/>
+        <text class="d-label" x="823" y="88" text-anchor="middle">transcripts</text>
+        <text class="d-label" x="823" y="116" text-anchor="middle">summary</text>
+
+        <line class="d-line planned" x1="606" y1="282" x2="664" y2="282" marker-end="url(#s-plan)"/>
+        <text class="d-label" x="635" y="273" text-anchor="middle">clip</text>
+
+        <line class="d-line planned" x1="778" y1="282" x2="868" y2="282" marker-start="url(#s-plan)" marker-end="url(#s-plan)"/>
+        <text class="d-label" x="823" y="273" text-anchor="middle">audio</text>
+        <text class="d-label" x="823" y="301" text-anchor="middle">text</text>
+      </svg>
+    </div>
+    <figcaption>Solid boxes are built and tested. Dashed boxes are planned: the server is built first, and the browser client comes next. The server never mixes audio: it relays the floor holder's frames to everyone else on the channel.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Parts</h2>
+  <div class="cards">
+    <article class="card">
+      <div class="card-head"><h3>Web client</h3><span class="pill planned">Planned</span></div>
+      <p>React app. Will capture the mic as PCM, play relayed audio, show the log and reconnect on its own. Will transcribe its own speech in the browser.</p>
+      <span class="path">web/src/</span>
+    </article>
+    <article class="card">
+      <div class="card-head"><h3>Protocol</h3><span class="pill built">Built</span></div>
+      <p>Typed JSON control messages plus headerless binary audio. One definition for both sides.</p>
+      <span class="path">shared/src/index.ts</span>
+    </article>
+    <article class="card">
+      <div class="card-head"><h3>Gateway</h3><span class="pill built">Built</span></div>
+      <p>WebSocket transport. Validates input, pings every 15 s, drops audio for listeners that fall behind.</p>
+      <span class="path">server/src/gateway.ts</span>
+    </article>
+    <article class="card">
+      <div class="card-head"><h3>Hub</h3><span class="pill built">Built</span></div>
+      <p>Channels, presence, floor control and the transmission log. In memory, with no socket code.</p>
+      <span class="path">server/src/hub.ts</span>
+    </article>
+    <article class="card">
+      <div class="card-head"><h3>Summarizer</h3><span class="pill built">Built</span></div>
+      <p>Streams a catch-up briefing from Claude over the transcribed log. Not yet run against the live API.</p>
+      <span class="path">server/src/ai/summarizer.ts</span>
+    </article>
+    <article class="card">
+      <div class="card-head"><h3>Transcriber</h3><span class="pill planned">Planned</span></div>
+      <p>Slot for hosted speech-to-text. Receives one whole clip per transmission, so no streaming is needed.</p>
+      <span class="path">server/src/ai/transcriber.ts</span>
+    </article>
+  </div>
+</section>
+
+<section>
+  <h2>One transmission</h2>
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 980 515" role="img" aria-label="Sequence: the speaker sends ptt_down, the server grants the floor and tells listeners, audio frames are relayed, the speaker releases, and a transcript is broadcast. Later a listener sends catch_up, the server sends the transcript log to Claude and streams the summary back.">
+        <defs>
+          <marker id="q-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="d-head" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="q-audio" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="d-head audio" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <line class="d-life" x1="110" y1="48" x2="110" y2="328"/>
+        <line class="d-life" x1="380" y1="48" x2="380" y2="500"/>
+        <line class="d-life" x1="650" y1="48" x2="650" y2="500"/>
+        <line class="d-life" x1="880" y1="48" x2="880" y2="500"/>
+
+        <rect class="d-box" x="45" y="14" width="130" height="34" rx="6"/>
+        <text class="d-title" x="110" y="36" text-anchor="middle">Speaker</text>
+        <rect class="d-box" x="315" y="14" width="130" height="34" rx="6"/>
+        <text class="d-title" x="380" y="36" text-anchor="middle">Server</text>
+        <rect class="d-box" x="585" y="14" width="130" height="34" rx="6"/>
+        <text class="d-title" x="650" y="36" text-anchor="middle">Listeners</text>
+        <rect class="d-box" x="815" y="14" width="130" height="34" rx="6"/>
+        <text class="d-title" x="880" y="36" text-anchor="middle">Claude</text>
+
+        <line class="d-line" x1="110" y1="84" x2="378" y2="84" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="245" y="76" text-anchor="middle">ptt_down</text>
+
+        <line class="d-line" x1="380" y1="120" x2="112" y2="120" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="245" y="112" text-anchor="middle">floor_granted</text>
+        <line class="d-line" x1="380" y1="120" x2="648" y2="120" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="515" y="112" text-anchor="middle">floor_taken</text>
+
+        <line class="d-line audio" x1="110" y1="160" x2="376" y2="160" marker-end="url(#q-audio)"/>
+        <text class="d-label" x="245" y="151" text-anchor="middle">audio frames</text>
+        <line class="d-line audio" x1="380" y1="160" x2="646" y2="160" marker-end="url(#q-audio)"/>
+        <text class="d-label" x="515" y="151" text-anchor="middle">relayed audio</text>
+
+        <line class="d-line" x1="110" y1="200" x2="378" y2="200" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="245" y="192" text-anchor="middle">ptt_up</text>
+
+        <line class="d-line" x1="380" y1="236" x2="112" y2="236" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="245" y="228" text-anchor="middle">floor_released</text>
+        <line class="d-line" x1="380" y1="236" x2="648" y2="236" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="515" y="228" text-anchor="middle">floor_released</text>
+
+        <line class="d-line" x1="110" y1="276" x2="378" y2="276" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="245" y="268" text-anchor="middle">client_transcript</text>
+
+        <line class="d-line" x1="380" y1="312" x2="112" y2="312" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="245" y="304" text-anchor="middle">transcript</text>
+        <line class="d-line" x1="380" y1="312" x2="648" y2="312" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="515" y="304" text-anchor="middle">transcript</text>
+
+        <text class="d-eyebrow" x="40" y="362">LATER · SOMEONE WHO MISSED IT</text>
+
+        <line class="d-line" x1="650" y1="390" x2="382" y2="390" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="515" y="382" text-anchor="middle">catch_up</text>
+
+        <line class="d-line" x1="380" y1="424" x2="878" y2="424" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="765" y="416" text-anchor="middle">transcript log</text>
+
+        <line class="d-line" x1="880" y1="458" x2="382" y2="458" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="765" y="450" text-anchor="middle">streamed text</text>
+
+        <line class="d-line" x1="380" y1="490" x2="648" y2="490" marker-end="url(#q-ink)"/>
+        <text class="d-label" x="515" y="482" text-anchor="middle">summary_delta … summary_done</text>
+      </svg>
+    </div>
+    <figcaption>Orange is audio; everything else is a JSON control message. Anyone else who presses during a transmission gets <code>floor_denied</code>. The summary goes only to the person who asked.</figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2>Floor rules</h2>
+  <dl class="specs">
+    <div><dt>Audio</dt><dd>16 kHz PCM</dd><small>mono, 16-bit, 256 kbps</small></div>
+    <div><dt>Talk limit</dt><dd>30 s</dd><small>then the server takes the floor</small></div>
+    <div><dt>Heartbeat</dt><dd>15 s</dd><small>one missed ping drops you</small></div>
+    <div><dt>Log</dt><dd>200</dd><small>transmissions kept per channel</small></div>
+  </dl>
+  <ul class="rules">
+    <li>One speaker per channel. Only their audio is relayed.</li>
+    <li>The floor returns on release, disconnect, the talk limit, or audio sent faster than real time.</li>
+    <li>A dropped connection frees the floor, so a phone that loses signal cannot jam the channel.</li>
+    <li>A listener with about 2 s of audio queued loses frames. Nobody else is affected.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>AI layer</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Feature</th><th>What it does</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Live transcript</td><td>Each transmission becomes text for the whole channel. The server accepts a transcript from the speaker's client for now; hosted speech-to-text is the upgrade.</td><td><span class="pill built">Built</span></td></tr>
+        <tr><td>Catch me up</td><td>A private, streamed briefing of what you missed. Leads with anything urgent or addressed to you.</td><td><span class="pill built">Built</span></td></tr>
+        <tr><td>Radio operator</td><td>An AI member you address by callsign. It answers on the channel and waits for the floor like anyone else.</td><td><span class="pill design">Design</span></td></tr>
+        <tr><td>Structured log</td><td>Turns chatter into action items, locations and urgency flags for field teams.</td><td><span class="pill design">Design</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Push-to-talk gives one complete utterance per button release, so transcription needs no streaming and no silence detection.</p>
+</section>
+
+<section>
+  <h2>Scaling path</h2>
+  <figure>
+    <div class="scroll">
+      <svg viewBox="0 0 1010 290" role="img" aria-label="At scale, clients send control messages through a load balancer to many gateway nodes that share state in Redis, and send audio through an SFU. Gateways tell the SFU who may publish. AI workers tap audio from the SFU and write to storage.">
+        <defs>
+          <marker id="c-ink" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="d-head" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="c-audio" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path class="d-head audio" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+
+        <rect class="d-box design" x="20" y="105" width="130" height="70" rx="8"/>
+        <text class="d-title" x="36" y="136">Clients</text>
+        <text class="d-text" x="36" y="156">web, mobile</text>
+
+        <rect class="d-box design" x="230" y="40" width="130" height="60" rx="8"/>
+        <text class="d-title" x="246" y="66">Load balancer</text>
+        <text class="d-text" x="246" y="86">sticky sockets</text>
+
+        <rect class="d-box design" x="230" y="195" width="130" height="60" rx="8"/>
+        <text class="d-title" x="246" y="221">SFU</text>
+        <text class="d-text" x="246" y="241">Opus over WebRTC</text>
+
+        <rect class="d-box design" x="450" y="30" width="130" height="60" rx="8"/>
+        <rect class="d-box design" x="440" y="40" width="130" height="60" rx="8"/>
+        <text class="d-title" x="456" y="66">Gateway × N</text>
+        <text class="d-text" x="456" y="86">control, floor</text>
+
+        <rect class="d-box design" x="660" y="40" width="160" height="60" rx="8"/>
+        <text class="d-title" x="676" y="66">Redis</text>
+        <text class="d-text" x="676" y="86">floor lease, pub/sub</text>
+
+        <rect class="d-box design" x="660" y="195" width="160" height="60" rx="8"/>
+        <text class="d-title" x="676" y="221">AI workers</text>
+        <text class="d-text" x="676" y="241">speech-to-text, LLM</text>
+
+        <rect class="d-box design" x="870" y="195" width="120" height="60" rx="8"/>
+        <text class="d-title" x="886" y="221">Postgres + S3</text>
+        <text class="d-text" x="886" y="241">log, clips</text>
+
+        <polyline class="d-line" points="150,125 190,125 190,70 228,70" marker-end="url(#c-ink)"/>
+        <text class="d-label" x="184" y="62" text-anchor="middle">control</text>
+
+        <polyline class="d-line audio" points="152,155 190,155 190,225 226,225" marker-start="url(#c-audio)" marker-end="url(#c-audio)"/>
+        <text class="d-label" x="184" y="246" text-anchor="middle">audio</text>
+
+        <line class="d-line" x1="360" y1="70" x2="438" y2="70" marker-end="url(#c-ink)"/>
+        <text class="d-label" x="399" y="61" text-anchor="middle">WebSocket</text>
+
+        <line class="d-line" x1="572" y1="70" x2="658" y2="70" marker-start="url(#c-ink)" marker-end="url(#c-ink)"/>
+        <text class="d-label" x="615" y="61" text-anchor="middle">state</text>
+
+        <polyline class="d-line" points="505,100 505,150 295,150 295,193" marker-end="url(#c-ink)"/>
+        <text class="d-label" x="400" y="141" text-anchor="middle">who may publish</text>
+
+        <line class="d-line audio" x1="360" y1="225" x2="656" y2="225" marker-end="url(#c-audio)"/>
+        <text class="d-label" x="508" y="216" text-anchor="middle">audio tap</text>
+
+        <line class="d-line" x1="820" y1="225" x2="868" y2="225" marker-end="url(#c-ink)"/>
+      </svg>
+    </div>
+    <figcaption>Design only. Control and audio split: WebSockets keep signalling and floor control, an SFU carries the audio. One publisher and many subscribers is the cheap case for an SFU.</figcaption>
+  </figure>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Concern</th><th>Today</th><th>At scale</th></tr></thead>
+      <tbody>
+        <tr><td>Servers</td><td>One process</td><td>Many gateway nodes behind a sticky load balancer</td></tr>
+        <tr><td>Floor</td><td>Held in memory</td><td>Redis lease, renewed while talking, so two nodes cannot both grant it</td></tr>
+        <tr><td>Fan-out</td><td>Direct relay</td><td>Pub/sub subject per channel across nodes</td></tr>
+        <tr><td>Audio</td><td>PCM over WebSocket, 256 kbps</td><td>Opus through an SFU, about 24–32 kbps</td></tr>
+        <tr><td>Log</td><td>In memory, 200 per channel</td><td>Postgres for the log, object storage for clips</td></tr>
+        <tr><td>Identity</td><td>Any name, any channel</td><td>Short-lived token checked at connect</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section>
+  <h2>Next</h2>
+  <ol class="next">
+    <li>Build the web client: join screen, talk button, playback and log.</li>
+    <li>Choose a speech-to-text provider, or keep browser transcripts.</li>
+    <li>Run the summary against the live Claude API with a real key.</li>
+    <li>Write the submission README: decisions, cuts, and this scaling plan.</li>
+  </ol>
+</section>
+
+</main>
+</body>
+</html>

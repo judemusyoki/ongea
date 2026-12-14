@@ -40,8 +40,29 @@ Element.prototype.scrollIntoView = vi.fn()
 Element.prototype.setPointerCapture = vi.fn()
 Element.prototype.releasePointerCapture = vi.fn()
 
+// Nor is there a canvas to draw on: asking for one gets nothing, quietly. The specs that draw hand over a fake.
+HTMLCanvasElement.prototype.getContext = (() => null) as HTMLCanvasElement['getContext']
+
+// jsdom has no media queries either. This one answers as a laptop does: a mouse, and no wish for
+// less motion. A spec about anything else spies on `window.matchMedia`.
+Object.defineProperty(window, 'matchMedia', {
+  configurable: true,
+  writable: true,
+  value: (query: string) => ({
+    matches: query === '(pointer: fine)',
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }),
+})
+
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  delete document.documentElement.dataset.theme
   history.replaceState(null, '', '/')
 })

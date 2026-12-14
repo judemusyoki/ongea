@@ -44,6 +44,7 @@ import { ConnectionStatus } from '@/constants/ConnectionStatus'
 import { Screen } from '@/constants/Screen'
 import { SummaryStatus } from '@/constants/SummaryStatus'
 import { TalkPhase } from '@/constants/TalkPhase'
+import { Theme } from '@/constants/Theme'
 import { Tone } from '@/constants/Tone'
 
 /** Stands in for the browser's WebSocket: records what is sent and lets a test play the server. */
@@ -396,6 +397,60 @@ describe('OngeaStore', () => {
 
       vi.advanceTimersByTime(3_000)
       expect(store.getSnapshot().notice).toBeNull()
+    })
+
+    test('"Bob is talking" goes the moment Bob lets go', async () => {
+      const { store, socket } = await joinChannel()
+      socket.receive({ type: 'floor_taken', holder: BOB, transmissionId: 'tx-9', startedAt: 500 })
+      store.press()
+      socket.receive({ type: 'floor_denied', holder: BOB })
+      expect(store.getSnapshot().notice).toBe('Bob is talking')
+
+      socket.receive({
+        type: 'floor_released',
+        transmissionId: 'tx-9',
+        reason: ReleaseReason.RELEASED,
+        durationMs: 1_000,
+        logged: true,
+      })
+      expect(store.getSnapshot().notice).toBeNull()
+
+      // Its timer went with it, so it cannot wipe a notice that comes later.
+      socket.receive({ type: 'error', code: ErrorCode.BAD_MESSAGE, message: 'Something else' })
+      vi.advanceTimersByTime(2_000)
+      expect(store.getSnapshot().notice).toBe('Something else')
+    })
+
+    test('any other notice stays its full time when someone lets go', async () => {
+      const { store, socket } = await joinChannel()
+      socket.receive({ type: 'floor_taken', holder: BOB, transmissionId: 'tx-9', startedAt: 500 })
+      socket.receive({ type: 'error', code: ErrorCode.BAD_MESSAGE, message: 'Something else' })
+
+      socket.receive({
+        type: 'floor_released',
+        transmissionId: 'tx-9',
+        reason: ReleaseReason.RELEASED,
+        durationMs: 1_000,
+        logged: true,
+      })
+      expect(store.getSnapshot().notice).toBe('Something else')
+    })
+
+    test('a refusal replaced by another notice is no longer cleared by a release', async () => {
+      const { store, socket } = await joinChannel()
+      socket.receive({ type: 'floor_taken', holder: BOB, transmissionId: 'tx-9', startedAt: 500 })
+      store.press()
+      socket.receive({ type: 'floor_denied', holder: BOB })
+      socket.receive({ type: 'error', code: ErrorCode.BAD_MESSAGE, message: 'Something else' })
+
+      socket.receive({
+        type: 'floor_released',
+        transmissionId: 'tx-9',
+        reason: ReleaseReason.RELEASED,
+        durationMs: 1_000,
+        logged: true,
+      })
+      expect(store.getSnapshot().notice).toBe('Something else')
     })
 
     test('letting go before the answer calls the request off', async () => {
@@ -904,6 +959,21 @@ describe('OngeaStore', () => {
       expect(localStorage.getItem('ongea:seen:ops')).toBe('3000')
     })
 
+    test('asks from a given moment when told one, whatever is still unread', async () => {
+      const { store, socket } = await joinChannel()
+      store.catchUp(1_500)
+      expect(socket.messages().at(-1)).toEqual({ type: 'catch_up', since: 1_500 })
+    })
+
+    test('asks for the whole log for someone who was never on the channel', async () => {
+      const history = [makeTransmission({ id: 'a', startedAt: 1_000 })]
+      const { store, socket } = await joinChannel({ joined: { history } })
+      expect(store.getSnapshot().missed).toEqual({ since: 0, count: 1 })
+
+      store.catchUp()
+      expect(socket.messages().at(-1)).toEqual({ type: 'catch_up' })
+    })
+
     test('does not ask twice while one is streaming, or while offline', async () => {
       const { store, socket } = await joinChannel()
       store.catchUp()
@@ -928,6 +998,62 @@ describe('OngeaStore', () => {
         expect(store.getSnapshot().notice).toBeNull()
       },
     )
+  })
+
+  describe('theme', () => {
+    test('starts dark and puts the theme on the page', () => {
+      const store = new OngeaStore()
+      expect(store.getSnapshot().theme).toBe(Theme.DARK)
+      expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+    })
+
+    test('starts with the theme chosen on this device', () => {
+      localStorage.setItem('ongea:theme', 'retro')
+      const store = new OngeaStore()
+      expect(store.getSnapshot().theme).toBe(Theme.RETRO)
+      expect(document.documentElement).toHaveAttribute('data-theme', 'retro')
+    })
+
+    test('choosing a theme changes the page, tells listeners and remembers it', () => {
+      const store = new OngeaStore()
+      const listener = vi.fn()
+      store.subscribe(listener)
+
+      store.setTheme(Theme.LIGHT)
+      expect(store.getSnapshot().theme).toBe(Theme.LIGHT)
+      expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+      expect(localStorage.getItem('ongea:theme')).toBe('light')
+      expect(listener).toHaveBeenCalledTimes(1)
+    })
+
+    test('choosing the theme already in use does nothing', () => {
+      const store = new OngeaStore()
+      const listener = vi.fn()
+      store.subscribe(listener)
+      store.setTheme(Theme.DARK)
+      expect(listener).not.toHaveBeenCalled()
+      expect(localStorage.getItem('ongea:theme')).toBeNull()
+    })
+
+    test("is not sent to the server: it is this browser's business only", async () => {
+      const { store, socket } = await joinChannel()
+      const before = socket.sent.length
+      store.setTheme(Theme.BASIC)
+      expect(socket.sent).toHaveLength(before)
+    })
+
+    test('survives joining and leaving, even where nothing can be saved', async () => {
+      const store = new OngeaStore()
+      store.setTheme(Theme.RETRO)
+      // Private browsing can refuse storage; the theme in use must not fall back to the default.
+      localStorage.clear()
+
+      await store.join('Alice', 'ops')
+      expect(store.getSnapshot().theme).toBe(Theme.RETRO)
+      store.leave()
+      expect(store.getSnapshot().theme).toBe(Theme.RETRO)
+      expect(document.documentElement).toHaveAttribute('data-theme', 'retro')
+    })
   })
 
   describe('markSeen', () => {

@@ -12,20 +12,22 @@ vi.mock('@/store/store', async () => {
 import ChannelScreen from '@/components/ChannelScreen'
 import { store } from '@/store/store'
 import { ConnectionStatus } from '@/constants/ConnectionStatus'
+import { TalkPhase } from '@/constants/TalkPhase'
+import { Theme } from '@/constants/Theme'
 
 beforeEach(() => vi.clearAllMocks())
 
 describe('ChannelScreen', () => {
-  test('shows the channel, the connection and every panel', () => {
+  test('shows the channel, the connection and every part of the screen', () => {
     render(<ChannelScreen state={makeState({ channel: 'ops' })} />)
     expect(screen.getByTestId('channel-name')).toHaveTextContent('ops')
     expect(screen.getByTestId('connection-status')).toHaveTextContent('Online')
     expect(screen.getByTestId('connection-status')).toHaveAttribute('data-state', 'online')
-    expect(screen.getByTestId('talk-button')).toBeInTheDocument()
+    expect(screen.getByTestId('theme-switch')).toBeInTheDocument()
     expect(screen.getByTestId('invite-button')).toBeInTheDocument()
-    expect(screen.getByTestId('catch-up')).toBeInTheDocument()
+    expect(screen.getByTestId('people')).toBeInTheDocument()
+    expect(screen.getByTestId('talk-button')).toBeInTheDocument()
     expect(screen.getByTestId('log')).toBeInTheDocument()
-    expect(screen.getByTestId('status-line')).toHaveTextContent('Channel clear')
   })
 
   test.each([
@@ -37,25 +39,52 @@ describe('ChannelScreen', () => {
     expect(screen.getByTestId('connection-status')).toHaveAttribute('data-state', connection)
   })
 
-  test('lists the members, marking me and whoever is talking', () => {
-    render(<ChannelScreen state={makeState({ floor: makeFloor() })} />)
-    const members = screen.getAllByTestId('member')
-    expect(members).toHaveLength(2)
-    expect(members[0]).toHaveTextContent('Aliceyou')
-    expect(members[0]).not.toHaveAttribute('data-talking')
-    expect(members[1]).toHaveTextContent('Bob')
-    expect(members[1]).toHaveAttribute('data-talking', 'true')
-    expect(screen.getByText('On channel · 2')).toBeInTheDocument()
-    expect(screen.getByTestId('status-line')).toHaveTextContent('Bob is talking')
+  test('says the channel is clear and how to talk', () => {
+    render(<ChannelScreen state={makeState()} />)
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Channel clear')
+    expect(screen.getByTestId('status-detail')).toHaveTextContent(
+      'Hold the button to talk to everyone.',
+    )
+    expect(screen.getByTestId('status-detail')).not.toHaveAttribute('data-alert')
+    expect(screen.getByTestId('talk-panel')).toHaveAttribute('data-mode', 'idle')
   })
 
-  test('flags the status line when it is showing a notice', () => {
-    const { rerender } = render(<ChannelScreen state={makeState()} />)
-    expect(screen.getByTestId('status-line')).not.toHaveAttribute('data-alert')
+  test('names whoever is talking, in the headline and in the people list', () => {
+    render(<ChannelScreen state={makeState({ floor: makeFloor() })} />)
+    expect(screen.getByTestId('status-headline')).toHaveTextContent('Bob is talking')
+    expect(screen.getByTestId('talk-panel')).toHaveAttribute('data-mode', 'receiving')
+    expect(screen.getByTestId('person')).toHaveAttribute('data-talking', 'true')
+    expect(screen.getByTestId('people-count')).toHaveTextContent('On channel · 2')
+  })
 
-    rerender(<ChannelScreen state={makeState({ notice: 'Time limit reached' })} />)
-    expect(screen.getByTestId('status-line')).toHaveTextContent('Time limit reached')
-    expect(screen.getByTestId('status-line')).toHaveAttribute('data-alert', 'true')
+  test('says I am on air while I talk', () => {
+    const floor = makeFloor({ mine: true, holder: { id: 'alice-id', name: 'Alice' } })
+    render(<ChannelScreen state={makeState({ talk: TalkPhase.LIVE, floor })} />)
+    expect(screen.getByTestId('status-headline')).toHaveTextContent('You are on air')
+    expect(screen.getByTestId('talk-panel')).toHaveAttribute('data-mode', 'live')
+    expect(screen.getByTestId('person-note')).toHaveTextContent('hears you')
+  })
+
+  test('flags the line under the headline when it is showing a notice', () => {
+    render(<ChannelScreen state={makeState({ notice: 'Time limit reached' })} />)
+    expect(screen.getByTestId('status-headline')).toHaveTextContent('Channel clear')
+    expect(screen.getByTestId('status-detail')).toHaveTextContent('Time limit reached')
+    expect(screen.getByTestId('status-detail')).toHaveAttribute('data-alert', 'true')
+  })
+
+  test('announces the status to screen readers', () => {
+    render(<ChannelScreen state={makeState()} />)
+    expect(screen.getByRole('status')).toContainElement(screen.getByTestId('status-headline'))
+    expect(screen.getByRole('status')).toContainElement(screen.getByTestId('status-detail'))
+  })
+
+  test('shows the theme in use, and the switch changes it', async () => {
+    const user = userEvent.setup()
+    render(<ChannelScreen state={makeState({ theme: Theme.RETRO })} />)
+    expect(screen.getByTestId('theme-retro')).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByTestId('theme-light'))
+    expect(store.setTheme).toHaveBeenCalledWith(Theme.LIGHT)
   })
 
   test('Leave leaves the channel', async () => {

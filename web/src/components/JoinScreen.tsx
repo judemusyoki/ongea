@@ -10,15 +10,20 @@ import { savePreference } from '@/lib/savePreference'
 // Store
 import { store } from '@/store/store'
 
+// Components
+import ThemeSwitch from '@/components/ThemeSwitch'
+
 // Constants
 import { CHANNEL_MAX_CHARS, DEFAULT_CHANNEL, NAME_MAX_CHARS } from '@/constants/store'
+import type { Theme } from '@/constants/Theme'
 
 type JoinScreenProps = {
   /** Why the last attempt to join failed, if it did. */
   error: string | null
+  theme: Theme
 }
 
-const JoinScreen: FC<JoinScreenProps> = ({ error }) => {
+const JoinScreen: FC<JoinScreenProps> = ({ error, theme }) => {
   const [name, setName] = useState(() => getPreference('name') ?? '')
   const [channel, setChannel] = useState(
     () => channelFromLink() || getPreference('channel') || DEFAULT_CHANNEL,
@@ -33,6 +38,9 @@ const JoinScreen: FC<JoinScreenProps> = ({ error }) => {
 
   return (
     <main className='join' data-testid='join-screen'>
+      <div className='join-theme'>
+        <ThemeSwitch theme={theme} />
+      </div>
       <form className='join-card' onSubmit={submit}>
         <div className='brand'>
           <span className='brand-led' aria-hidden='true' />

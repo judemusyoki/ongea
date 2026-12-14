@@ -10,7 +10,7 @@ The product is called **Ongea Sasa** (Swahili for "talk now"): that is the name 
 - **Monorepo**: npm workspaces — `shared`, `server`, `web`
 - **Server**: Node `http` + `ws` (WebSocket), run with `tsx`
 - **AI**: Anthropic SDK (`@anthropic-ai/sdk`) for catch-up summaries and transcript translation; speech-to-text through Gemini, Groq or Deepgram over plain `fetch`
-- **Web client**: React 19 + Vite, hand-written CSS (no component library), one theme so far (the basic one)
+- **Web client**: React 19 + Vite, hand-written CSS (no component library), four themes (dark, light, 90s, basic) switched with `data-theme` on `<html>`
 - **Unit & component tests**: Vitest (jsdom + `@testing-library/react` for the web client)
 - **E2E tests**: Playwright (server specs, and browser specs in Chromium)
 - **Lint / format**: ESLint 10 (flat config) + Prettier
@@ -80,14 +80,14 @@ server/__tests__/          # Vitest specs, mirroring server/src
 web/src/
 ├── main.tsx               # Entry point: mounts <App />
 ├── App.tsx                # Join screen or channel screen, from the store's state
-├── components/            # JoinScreen, ChannelScreen, TalkButton, Log, Words, LanguageMenu, CatchUp, InviteButton
+├── components/            # JoinScreen, ChannelScreen, People, TalkButton, Log, AwayMarker, Brief, Words, LanguageMenu, InviteButton, ThemeSwitch, Mesh
 ├── hooks/                 # useOngea (the store's state), useSecondsLeft
 ├── store/                 # OngeaStore (socket + state machine) and the `store` singleton
 ├── audio/                 # AudioEngine (mic capture, playback, tones), Dictation (speech-to-text)
-├── constants/             # UI enums (TalkPhase, TalkMode, Screen…) and limits, grouped by module
+├── constants/             # UI enums (TalkPhase, TalkMode, Screen, Theme…) and limits, grouped by module
 ├── lib/                   # One small function per file
 ├── types/                 # State and browser-API types, grouped by module
-└── styles.css             # The whole stylesheet
+└── styles.css             # The whole stylesheet: one block of variables per theme
 web/public/                # capture-worklet.js: the mic worklet, served as-is
 web/__tests__/             # Vitest specs, mirroring web/src, plus helpers/
 e2e/                       # Playwright specs: server.spec.ts (no browser), the rest in Chromium
@@ -154,7 +154,7 @@ Each group gets a comment heading (`// Node`, `// Lib`, …) and a blank line be
 - Write functions as arrow-function constants with named exports.
 - Validate everything that arrives over the socket in `parseClientMessage` before the hub sees it.
 - Keep the hub free of transport code: it talks to clients only through the `Connection` type.
-- Keep socket and audio code out of components: they render the store's state and call its methods (`store.press()`, `store.leave()`).
+- Keep socket and audio code out of components: they render the store's state and call its methods (`store.press()`, `store.leave()`, `store.setTheme()`).
 
 ### Don't
 

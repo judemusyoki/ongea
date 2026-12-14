@@ -2,16 +2,18 @@
 import type { FC } from 'react'
 
 // Lib
-import { getStatusLine } from '@/lib/getStatusLine'
+import { getChannelStatus } from '@/lib/getChannelStatus'
+import { getTalkMode } from '@/lib/getTalkMode'
 
 // Store
 import { store } from '@/store/store'
 
 // Components
-import CatchUp from '@/components/CatchUp'
 import InviteButton from '@/components/InviteButton'
 import Log from '@/components/Log'
+import People from '@/components/People'
 import TalkButton from '@/components/TalkButton'
+import ThemeSwitch from '@/components/ThemeSwitch'
 
 // Types
 import type { State } from '@/types/state'
@@ -23,8 +25,9 @@ type ChannelScreenProps = {
   state: State
 }
 
+/** A header, then the talk side and the conversation side by side. */
 const ChannelScreen: FC<ChannelScreenProps> = ({ state }) => {
-  const talkerId = state.floor?.holder.id
+  const { headline, detail, alert } = getChannelStatus(state)
 
   return (
     <div className='channel' data-testid='channel-screen'>
@@ -32,15 +35,16 @@ const ChannelScreen: FC<ChannelScreenProps> = ({ state }) => {
         <div className='bar-channel'>
           <span className='eyebrow'>Channel</span>
           <strong data-testid='channel-name'>{state.channel}</strong>
+          <span className='conn' data-state={state.connection} data-testid='connection-status'>
+            {CONNECTION_LABELS[state.connection]}
+          </span>
         </div>
-        <span className='conn' data-state={state.connection} data-testid='connection-status'>
-          {CONNECTION_LABELS[state.connection]}
-        </span>
         <div className='bar-actions'>
+          <ThemeSwitch theme={state.theme} />
           <InviteButton />
           <button
             type='button'
-            className='ghost'
+            className='chip leave'
             data-testid='leave-button'
             onClick={() => store.leave()}
           >
@@ -49,38 +53,37 @@ const ChannelScreen: FC<ChannelScreenProps> = ({ state }) => {
         </div>
       </header>
 
-      <section className='panel talk-panel' aria-label='Talk'>
-        <TalkButton state={state} />
-        <p
-          className='status'
-          role='status'
-          data-alert={state.notice ? 'true' : undefined}
-          data-testid='status-line'
+      <main className='stage'>
+        <section
+          className='talk-panel'
+          aria-label='Talk'
+          data-mode={getTalkMode(state)}
+          data-testid='talk-panel'
         >
-          {getStatusLine(state)}
-        </p>
+          <People state={state} />
 
-        <div className='members'>
-          <span className='eyebrow'>On channel · {state.members.length}</span>
-          <ul data-testid='member-list'>
-            {state.members.map((member) => (
-              <li
-                key={member.id}
-                data-talking={member.id === talkerId ? 'true' : undefined}
-                data-testid='member'
-              >
-                {member.name}
-                {member.id === state.userId && <span className='you'>you</span>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
+          <div className='status' role='status'>
+            <h1 className='headline' data-testid='status-headline'>
+              {headline}
+            </h1>
+            <p
+              className='detail'
+              data-alert={alert ? 'true' : undefined}
+              data-testid='status-detail'
+            >
+              {detail}
+            </p>
+          </div>
 
-      <section className='side'>
-        <CatchUp state={state} />
+          <TalkButton state={state} />
+
+          <p className='talk-hint'>
+            One person talks at a time and everyone on the channel hears them.
+          </p>
+        </section>
+
         <Log state={state} />
-      </section>
+      </main>
     </div>
   )
 }

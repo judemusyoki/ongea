@@ -13,6 +13,7 @@ vi.mock('@/store/store', async () => {
 
 import App from '@/App'
 import { createInitialState } from '@/lib/createInitialState'
+import { Theme } from '@/constants/Theme'
 
 beforeEach(() => vi.clearAllMocks())
 
@@ -28,6 +29,26 @@ describe('App', () => {
     mocks.useOngea.mockReturnValue({ ...createInitialState(), joinError: 'Channel is full.' })
     render(<App />)
     expect(screen.getByTestId('join-error')).toHaveTextContent('Channel is full.')
+  })
+
+  test('puts the background net behind both screens', () => {
+    mocks.useOngea.mockReturnValue(createInitialState())
+    const { rerender } = render(<App />)
+    expect(screen.getByTestId('mesh')).toBeInTheDocument()
+
+    mocks.useOngea.mockReturnValue(makeState())
+    rerender(<App />)
+    expect(screen.getByTestId('mesh')).toBeInTheDocument()
+  })
+
+  test("shows the store's theme in the switch on both screens", () => {
+    mocks.useOngea.mockReturnValue({ ...createInitialState(), theme: Theme.RETRO })
+    const { rerender } = render(<App />)
+    expect(screen.getByTestId('theme-retro')).toHaveAttribute('aria-pressed', 'true')
+
+    mocks.useOngea.mockReturnValue(makeState({ theme: Theme.LIGHT }))
+    rerender(<App />)
+    expect(screen.getByTestId('theme-light')).toHaveAttribute('aria-pressed', 'true')
   })
 
   test('shows the channel screen once joined', () => {

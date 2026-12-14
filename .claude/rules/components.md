@@ -66,9 +66,10 @@ export default TalkButton
 ## State
 
 - All app state lives in `OngeaStore` (`web/src/store/`). `App` reads it once with `useOngea()` and passes `state` down as a prop.
-- Components act by calling the store singleton: `store.join()`, `store.press()`, `store.release()`, `store.catchUp()`, `store.markSeen()`, `store.setLanguage()`, `store.leave()`. They never touch the socket or the audio engine themselves.
-- Anything worked out from the state (the talk button's mode, the status line) is a `lib/` function, so it can be tested without rendering.
-- `useState` in a component is for what only that component cares about: form fields, a "copied" flash.
+- Components act by calling the store singleton: `store.join()`, `store.press()`, `store.release()`, `store.catchUp()`, `store.markSeen()`, `store.setLanguage()`, `store.setTheme()`, `store.leave()`. They never touch the socket or the audio engine themselves.
+- Anything worked out from the state (the talk button's mode, the headline and the line under it, where the away marker goes) is a `lib/` function, so it can be tested without rendering.
+- A component that needs something from elsewhere on the page takes it as a prop. `Mesh`, the animated background, is given `theme` and `live` by `App` and never reads the store.
+- `useState` in a component is for what only that component cares about: form fields, a "copied" flash, where in the conversation a brief was asked for.
 
 ## Rules
 
@@ -82,8 +83,11 @@ export default TalkButton
 ## Styling
 
 - Hand-written CSS in `web/src/styles.css`, carried over from the original app — no component library and no CSS-in-JS
-- One theme so far: the basic one (a handheld radio: dark casing, condensed labels). The other themes and the switch between them come later
-- State is shown through `data-*` attributes that the stylesheet keys on (`data-mode` on the talk button, `data-state` on the connection label, `data-mine`, `data-talking`) — set the attribute, do not swap class names
+- Four themes over one layout: dark (the default), light, 90s (`retro`) and basic (the look the app shipped with first). Each is a block of CSS variables under `:root[data-theme='…']`; `retro` and `basic` also reshape a few parts in their own section at the end of the file
+- The theme is state: `store.setTheme()` saves it and `applyTheme` sets `data-theme` on `<html>`. `index.html` sets the same attribute before the first paint, so its key, ids and default must match `constants/themes.ts`
+- A new part of the screen is styled once with the variables, then checked in all four themes; add a theme override only where the variables cannot say it
+- A new theme needs: a value in `Theme`, an entry in `THEMES` and in `MESH_LOOKS` (`null` for no background net), its variable block, and its id in the `index.html` script
+- State is shown through `data-*` attributes that the stylesheet keys on (`data-mode` on the talk button and the talk panel, `data-state` on the connection label, `data-mine`, `data-talking`, `data-refused`, `data-alert`) — set the attribute, do not swap class names
 - Style with `className`; avoid inline `style` except for values computed at runtime
 - Colours, spacing and fonts come from the CSS custom properties defined at the top of the stylesheet — never hardcode a colour in a component or a rule
 

@@ -1,48 +1,57 @@
-import { fileURLToPath } from 'node:url';
-import { ClaudeSummarizer } from './ai/summarizer';
-import { createApp } from './app';
+// Node
+import { fileURLToPath } from 'node:url'
+
+// Lib
+import { intFromEnv } from '@/lib/intFromEnv'
+import { logEvent } from '@/lib/logEvent'
+
+// Server
+import { ClaudeSummarizer } from '@/ai/ClaudeSummarizer'
+import { createApp } from '@/createApp'
+
+// Constants
+import { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
+import {
+  DEFAULT_HISTORY_LIMIT,
+  DEFAULT_MAX_TALK_MS,
+  DEFAULT_PORT,
+  HEARTBEAT_MS,
+  MAX_BUFFERED_BYTES,
+} from '@/constants/defaults'
 
 // Optional .env at the repo root; real environment variables win.
 try {
-  process.loadEnvFile(fileURLToPath(new URL('../../.env', import.meta.url)));
+  process.loadEnvFile(fileURLToPath(new URL('../../.env', import.meta.url)))
 } catch {
   // No .env file: fine.
 }
 
-function intFromEnv(name: string, fallback: number): number {
-  const value = Number(process.env[name]);
-  return Number.isInteger(value) && value > 0 ? value : fallback;
-}
-
-function log(event: string, data: Record<string, unknown> = {}): void {
-  console.log(JSON.stringify({ time: new Date().toISOString(), event, ...data }));
-}
-
-const port = intFromEnv('PORT', 8080);
-const summarizer = await ClaudeSummarizer.create();
+const port = intFromEnv('PORT', DEFAULT_PORT)
+const summarizer = await ClaudeSummarizer.create()
 
 const app = createApp({
-  maxTalkMs: intFromEnv('MAX_TALK_MS', 30_000),
-  historyLimit: intFromEnv('HISTORY_LIMIT', 200),
-  heartbeatMs: 15_000,
-  // About two seconds of audio.
-  maxBufferedBytes: 64 * 1024,
+  maxTalkMs: intFromEnv('MAX_TALK_MS', DEFAULT_MAX_TALK_MS),
+  historyLimit: intFromEnv('HISTORY_LIMIT', DEFAULT_HISTORY_LIMIT),
+  heartbeatMs: HEARTBEAT_MS,
+  maxBufferedBytes: MAX_BUFFERED_BYTES,
   summarizer: summarizer ?? undefined,
-  log,
-});
+  log: logEvent,
+})
 
 app.server.listen(port, () => {
-  log('listening', {
+  logEvent('listening', {
     http: `http://localhost:${port}`,
     ws: `ws://localhost:${port}/ws`,
-    summaries: summarizer ? 'on' : 'off (no working Anthropic credentials: run `ant auth login` or set ANTHROPIC_API_KEY)',
-    transcription: 'client',
-  });
-});
+    summaries: summarizer
+      ? 'on'
+      : 'off (no working Anthropic credentials: run `ant auth login` or set ANTHROPIC_API_KEY)',
+    transcription: TranscriptionSource.CLIENT,
+  })
+})
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {
-    log('shutdown', { signal });
-    void app.close().then(() => process.exit(0));
-  });
+    logEvent('shutdown', { signal })
+    void app.close().then(() => process.exit(0))
+  })
 }

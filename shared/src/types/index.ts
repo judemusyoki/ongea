@@ -8,32 +8,28 @@
  *    else in the channel, who know the speaker from the last `floor_taken`.
  */
 
-export const AUDIO = {
-  sampleRate: 16_000,
-  channels: 1,
-  /** Signed 16-bit little-endian PCM. */
-  format: 'pcm_s16le',
-} as const;
+// Constants
+import type { AUDIO } from '@ongea/shared/constants/Audio'
+import type { ErrorCode } from '@ongea/shared/constants/ErrorCode'
+import type { ReleaseReason } from '@ongea/shared/constants/ReleaseReason'
+import type { TranscriptionSource } from '@ongea/shared/constants/TranscriptionSource'
 
-export interface Member {
-  id: string;
-  name: string;
+export type Member = {
+  id: string
+  name: string
 }
 
-/** Why a transmission ended. */
-export type ReleaseReason = 'released' | 'timeout' | 'disconnected';
-
 /** One push-to-talk transmission, as kept in a channel's log. */
-export interface Transmission {
-  id: string;
-  channel: string;
-  speaker: Member;
+export type Transmission = {
+  id: string
+  channel: string
+  speaker: Member
   /** Unix epoch milliseconds. */
-  startedAt: number;
-  durationMs: number;
-  endReason: ReleaseReason;
+  startedAt: number
+  durationMs: number
+  endReason: ReleaseReason
   /** Null until transcribed (and forever, if transcription is unavailable). */
-  transcript: string | null;
+  transcript: string | null
 }
 
 export type ClientMessage =
@@ -45,7 +41,7 @@ export type ClientMessage =
   | { type: 'ptt_up' }
   /**
    * The speaker's own transcript of a transmission they just made, for when
-   * the server has no speech-to-text (`welcome.transcription === 'client'`).
+   * the server has no speech-to-text (`welcome.transcription` is `CLIENT`).
    */
   | { type: 'client_transcript'; transmissionId: string; text: string }
   /**
@@ -53,37 +49,29 @@ export type ClientMessage =
    * `since` (epoch ms; omit for the whole log). Answered with a stream of
    * `summary_delta` messages and one `summary_done`.
    */
-  | { type: 'catch_up'; since?: number };
-
-export type ErrorCode =
-  | 'bad_message'
-  | 'invalid_join'
-  | 'not_in_channel'
-  | 'ai_unavailable'
-  | 'summary_busy'
-  | 'summary_failed';
+  | { type: 'catch_up'; since?: number }
 
 export type ServerMessage =
   /** First message on every connection. */
   | {
-      type: 'welcome';
-      userId: string;
-      audio: typeof AUDIO;
+      type: 'welcome'
+      userId: string
+      audio: typeof AUDIO
       /** The server takes the floor back after this long. */
-      maxTalkMs: number;
+      maxTalkMs: number
       /** Who produces transcripts: the server, or each speaker's client. */
-      transcription: 'server' | 'client';
+      transcription: TranscriptionSource
       /** Whether `catch_up` is available. */
-      summaries: boolean;
+      summaries: boolean
     }
   | {
-      type: 'joined';
-      channel: string;
-      members: Member[];
+      type: 'joined'
+      channel: string
+      members: Member[]
       /** Set when someone is already talking. */
-      floor: { holder: Member; transmissionId: string; startedAt: number } | null;
+      floor: { holder: Member; transmissionId: string; startedAt: number } | null
       /** Most recent transmissions, oldest first. */
-      history: Transmission[];
+      history: Transmission[]
     }
   /** The channel's full member list, sent whenever it changes. */
   | { type: 'presence'; members: Member[] }
@@ -94,9 +82,15 @@ export type ServerMessage =
   /** To everyone else: `holder` is talking; binary frames that follow are theirs. */
   | { type: 'floor_taken'; holder: Member; transmissionId: string; startedAt: number }
   /** To the whole channel, the speaker included. `logged` is false for a tap that carried no audio. */
-  | { type: 'floor_released'; transmissionId: string; reason: ReleaseReason; durationMs: number; logged: boolean }
+  | {
+      type: 'floor_released'
+      transmissionId: string
+      reason: ReleaseReason
+      durationMs: number
+      logged: boolean
+    }
   | { type: 'transcript'; transmissionId: string; speaker: Member; startedAt: number; text: string }
   | { type: 'summary_delta'; text: string }
   /** `count` is how many transmissions were summarised; 0 means there was nothing to summarise. */
   | { type: 'summary_done'; count: number }
-  | { type: 'error'; code: ErrorCode; message: string };
+  | { type: 'error'; code: ErrorCode; message: string }

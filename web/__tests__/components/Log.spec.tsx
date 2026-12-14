@@ -468,3 +468,14 @@ describe('Log', () => {
     })
   })
 })
+
+describe('Log: saving the conversation', () => {
+  test('offers to save it once something has been said', () => {
+    const { rerender } = render(<Log state={makeState()} />)
+    expect(screen.getByTestId('save-pdf')).toBeDisabled()
+
+    rerender(<Log state={makeState({ log: threeEntries() })} />)
+    expect(screen.getByTestId('save-pdf')).toBeEnabled()
+    expect(screen.getByTestId('save-text')).toBeEnabled()
+  })
+})

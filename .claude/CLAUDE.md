@@ -81,7 +81,7 @@ server/__tests__/          # Vitest specs, mirroring server/src
 web/src/
 ├── main.tsx               # Entry point: mounts <App />
 ├── App.tsx                # Join screen or channel screen, from the store's state
-├── components/            # JoinScreen, ChannelScreen, People, Roster, Bars, TalkButton, Log, AwayMarker, Brief, Words, LanguageMenu, InviteButton, ThemeSwitch, Mesh
+├── components/            # JoinScreen, ChannelScreen, People, Roster, Bars, TalkButton, Log, AwayMarker, Brief, Words, LanguageMenu, SaveRecord, Printout, InviteButton, ThemeSwitch, Mesh
 ├── hooks/                 # useOngea (the store's state), useSecondsLeft, useWash (where a button's hover ink starts), usePlaces (how many people the crowded row fits)
 ├── store/                 # OngeaStore (socket + state machine) and the `store` singleton
 ├── audio/                 # AudioEngine (mic capture, playback, tones), Dictation (speech-to-text)

@@ -14,6 +14,7 @@ import { store } from '@/store/store'
 import AwayMarker from '@/components/AwayMarker'
 import Brief from '@/components/Brief'
 import LanguageMenu from '@/components/LanguageMenu'
+import SaveRecord from '@/components/SaveRecord'
 import Words from '@/components/Words'
 
 // Types
@@ -210,6 +211,9 @@ const Log: FC<LogProps> = ({ state }) => {
           </li>
         )}
       </ol>
+
+      {/* A brief of the stretch I was away for starts there; any other covers everything. */}
+      <SaveRecord state={state} briefSince={kept ? kept.since : null} />
 
       <footer className='statusbar' data-testid='statusbar'>
         <span>{state.members.length} on channel</span>

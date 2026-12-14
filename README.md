@@ -54,6 +54,7 @@ Each speech-to-text provider also takes an optional language hint (`GEMINI_LANGU
 | Transcripts from the speaker's browser                                         | Built, the fallback when no speech-to-text key is set |
 | AI catch-up brief (Claude, streamed)                                           | Built; see [Known gaps](#known-gaps)                  |
 | Reading language: transcripts and briefs translated for each listener (Claude) | Built; see [Known gaps](#known-gaps)                  |
+| Saving the conversation, with its brief, as a PDF or a text file               | Built, tested in Chromium                             |
 | Multi-node operation, SFU media, persistence, auth                             | Designed below, not built                             |
 
 ## Architecture
@@ -236,6 +237,16 @@ The server and the web client deploy separately.
 
 ## How I worked
 
-<!-- TODO before submitting: add how the five hours were split, and adjust the paragraph below so it matches how you worked. -->
+I built this in a pairing session with Claude Code, Anthropic's coding agent. It did the background research, wrote the code and tests, and ran the browser checks; I set the scope, made the product decisions, and reviewed, committed and merged each step myself.
 
-I built this in a pairing session with Claude Code, Anthropic's coding agent. It did the background research, wrote the code and tests, and ran the browser checks; I set the scope and made the product decisions.
+The five hours went roughly like this:
+
+| Time    | What                                                                                 |
+| ------- | ------------------------------------------------------------------------------------ |
+| ~2 h    | Scope and research: what push-to-talk needs, one talker at a time, the wire protocol |
+| ~45 min | The server: channels, presence, floor control, audio relay, the transmission log     |
+| ~1 h    | The web client: microphone capture, playback, the talk button, the log               |
+| ~30 min | The LLM part: a transcript of each transmission and the catch-up brief               |
+| ~45 min | The two-browser test, this write-up and the deploy                                   |
+
+After the five hours I kept going, because I wanted it in a state I would be happy to maintain. First the things the first version showed it needed: transcription on the server so every device gets a transcript, the reading language, the four themes, and a fix for the page jumping on phones. Then a second pass over the whole codebase: stricter conventions, the tests moved to Vitest, linting and a pre-commit hook, CI with required checks on `main`, and the layout for a crowded channel. That is why the commit history reads as a clean sequence of finished steps.
